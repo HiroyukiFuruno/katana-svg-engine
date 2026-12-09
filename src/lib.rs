@@ -13,3 +13,10 @@ pub use svg_engine::{
     resvg::{render, render_node, tiny_skia},
     usvg,
 };
+
+#[cfg(feature = "test-support")]
+pub mod test_support {
+    /// Linuxのフォント計測で文字のx-heightが得られないことを調べる記号フォント。
+    pub const SYMBOL_FIXTURE_FONT: &[u8] =
+        include_bytes!("../tests/fixtures/fonts/han-kerning/KrrSymbolFixture-Regular.otf");
+}
