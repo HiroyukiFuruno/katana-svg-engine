@@ -2,9 +2,6 @@
 
 pub extern crate self as resvg;
 
-#[cfg(test)]
-pub(crate) use katana_render_support::test_support::test_verdict;
-
 mod css_parser_shared;
 
 pub mod markdown;

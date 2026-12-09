@@ -43,7 +43,7 @@ mod tests {
     use crate::markdown::svg_rasterize::html_glyph::{
         PaintCaptureScope, selected_route_projection,
     };
-    use crate::test_verdict::must;
+    use katana_render_support::test_support::test_verdict::must;
 
     struct RejectingRasterizer;
 
