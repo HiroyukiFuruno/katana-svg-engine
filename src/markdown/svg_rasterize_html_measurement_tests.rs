@@ -27,3 +27,32 @@ fn html_text_paint_runs_use_the_owner_font_measurement_route() -> Result<(), Str
     );
     Ok(())
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn html_measurement_api_matches_the_fixed_real_font_contract() {
+    let family = "-apple-system, BlinkMacSystemFont, Hiragino Sans, sans-serif";
+    let baseline = SvgRasterizeOps::html_text_baseline_for_text(
+        "fixture日本語",
+        family,
+        13.0,
+        400,
+        false,
+        20.0,
+        true,
+    )
+    .expect("system font baseline");
+    assert_eq!(baseline, 14.0);
+
+    let (ascent, descent) =
+        SvgRasterizeOps::html_line_metrics("fixture日本語", family, 13.0, 400, false)
+            .expect("system font line metrics");
+    assert_eq!(ascent + descent, 20.0);
+
+    let control_family = SvgRasterizeOps::html_control_arial_family();
+    assert!(!control_family.is_empty());
+    let input_metrics =
+        SvgRasterizeOps::html_input_character_metrics(control_family, 13.333333, 400, false)
+            .expect("control font input metrics");
+    assert_eq!(input_metrics.width_for_size(20), 145.0);
+}

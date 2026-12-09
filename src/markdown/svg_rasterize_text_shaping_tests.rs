@@ -3,8 +3,11 @@ use super::font::{
     font_has_char, font_runs, fontdb_family, matching_fallback_face, matching_font_face,
 };
 use super::{FontShape, shaped_html_text_dx};
+use crate::markdown::svg_rasterize::SvgRasterizeOps;
 use crate::markdown::svg_rasterize::font::{bundled_font_db, html_font_db_for_text};
 use resvg::usvg;
+
+const BUNDLED_NOTO_SANS: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
 
 #[test]
 fn html_text_measurement_uses_per_character_font_fallback() {
@@ -92,6 +95,26 @@ fn shaped_width_preserves_css_letter_spacing_and_empty_runs() -> Result<(), Stri
     );
     assert!(shaped_html_text_dx("אב", "Noto Sans", 16.0, 400, false, Some("\"kern\" 0")).is_none());
     Ok(())
+}
+
+#[test]
+fn public_svg_font_x_height_uses_bundled_font_oracle_and_rejects_tiny_size() {
+    let face = rustybuzz::ttf_parser::Face::parse(BUNDLED_NOTO_SANS, 0)
+        .expect("read the bundled Noto Sans font fixture");
+    let size = 16.0_f32;
+    let expected = f32::from(face.x_height().expect("bundled x-height missing")) * size
+        / f32::from(face.units_per_em());
+    let actual = SvgRasterizeOps::measure_svg_font_x_height("Noto Sans", size, 400, false)
+        .expect("measure SVG font x-height")
+        .expect("public SVG x-height unexpectedly absent");
+    assert!(
+        (actual - expected).abs() < 0.0001,
+        "actual={actual} expected={expected}"
+    );
+
+    let error = SvgRasterizeOps::measure_svg_font_x_height("Noto Sans", 1.0e-9, 400, false)
+        .expect_err("tiny SVG font size must be rejected");
+    assert!(error.to_string().contains("SVG font x-height unavailable"));
 }
 
 #[test]

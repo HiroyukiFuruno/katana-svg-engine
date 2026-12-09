@@ -122,8 +122,7 @@ fn native_run_advance_rejects_a_real_face_with_duplicate_variations() -> Result<
 }
 
 #[test]
-fn native_run_paint_preserves_real_face_alias_text_and_variations()
--> Result<(), Box<dyn Error>> {
+fn native_run_paint_preserves_real_face_alias_text_and_variations() -> Result<(), Box<dyn Error>> {
     let directory = tempfile::tempdir()?;
     let fixture = roboto_flex(&directory)?;
     let plan = RunPlan {
@@ -144,8 +143,8 @@ fn native_run_paint_preserves_real_face_alias_text_and_variations()
 }
 
 #[test]
-fn native_run_face_merging_requires_the_same_real_face_and_variations()
--> Result<(), Box<dyn Error>> {
+fn native_run_face_merging_requires_the_same_real_face_and_variations() -> Result<(), Box<dyn Error>>
+{
     let directory = tempfile::tempdir()?;
     let fixture = roboto_flex(&directory)?;
     let first = Arc::new(variable_face(&fixture));
@@ -160,7 +159,10 @@ fn native_run_face_merging_requires_the_same_real_face_and_variations()
         &RunFace::Native(Arc::new(variable_face(&fixture))),
         &RunFace::Native(different)
     ));
-    assert!(super::same_run_face(&RunFace::Existing(ID::dummy()), &RunFace::Existing(ID::dummy())));
+    assert!(super::same_run_face(
+        &RunFace::Existing(ID::dummy()),
+        &RunFace::Existing(ID::dummy())
+    ));
     Ok(())
 }
 
