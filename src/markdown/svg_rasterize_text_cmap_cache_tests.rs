@@ -1,8 +1,7 @@
 #[cfg(windows)]
-#[path = "svg_rasterize_text_cmap_test_support.rs"]
-mod cmap_test_support;
+use crate::markdown::svg_rasterize::text_shaping::cmap_test_support;
 #[cfg(windows)]
-use cmap_test_support::{font_with_only_b_cmap, rewrite_with_same_modified_time};
+use crate::markdown::svg_rasterize::text_shaping::cmap_test_support::rewrite_with_same_modified_time;
 
 use super::file_test_support::CmapFileFixture;
 use super::{ProbeResult, probe_file};
@@ -115,7 +114,7 @@ fn unavailable_generation_invalidates_existing_durable_cmap_entry() -> Result<()
 #[test]
 fn same_length_same_modified_file_rewrite_does_not_reuse_cached_cmap() -> TestResult {
     let original = FONT_BYTES;
-    let replacement = font_with_only_b_cmap(original)?;
+    let replacement = cmap_test_support::font_with_only_b_cmap(original, cmap_directory)?;
     let (database, id, guard) = FILES.database(original)?;
     let before = super::super::file_generation::file_source_stamp(&database, id).2;
     assert!(!before.durable_reusable());
@@ -133,6 +132,12 @@ fn same_length_same_modified_file_rewrite_does_not_reuse_cached_cmap() -> TestRe
         ProbeResult::Complete(Some(false))
     ));
     Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn cmap_rewrite_rejects_an_invalid_sfnt_signature() {
+    cmap_test_support::assert_cmap_rewrite_rejects_an_invalid_sfnt_signature(cmap_directory);
 }
 
 #[cfg(windows)]

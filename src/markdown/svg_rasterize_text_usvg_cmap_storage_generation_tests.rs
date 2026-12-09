@@ -1,6 +1,5 @@
-#[path = "svg_rasterize_text_cmap_test_support.rs"]
-mod cmap_test_support;
-use cmap_test_support::{font_with_only_b_cmap, rewrite_with_same_modified_time};
+use crate::markdown::svg_rasterize::text_shaping::cmap_test_support;
+use crate::markdown::svg_rasterize::text_shaping::cmap_test_support::rewrite_with_same_modified_time;
 
 use super::super::super::super::font::FontSourceGeneration;
 use super::{CacheResetOnDrop, begin};
@@ -263,6 +262,15 @@ fn rewrite_missing_file_returns_not_found() -> Result<(), Box<dyn std::error::Er
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
     assert!(!path.exists());
     Ok(())
+}
+
+fn font_with_only_b_cmap(font: &[u8]) -> Result<Vec<u8>, String> {
+    cmap_test_support::font_with_only_b_cmap(font, cmap_directory)
+}
+
+#[test]
+fn cmap_rewrite_rejects_an_invalid_sfnt_signature() {
+    cmap_test_support::assert_cmap_rewrite_rejects_an_invalid_sfnt_signature(cmap_directory);
 }
 
 fn cmap_directory(font: &[u8]) -> Result<(usize, usize, usize), String> {

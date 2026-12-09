@@ -45,6 +45,9 @@ pub(in crate::markdown::svg_rasterize) use variations::{FontShape, effective_htm
 
 #[path = "svg_rasterize_text_shaping_cache.rs"]
 mod cache;
+#[cfg(test)]
+#[path = "svg_rasterize_text_cmap_test_support.rs"]
+mod cmap_test_support;
 #[path = "svg_rasterize_text_fallback.rs"]
 mod fallback;
 #[path = "svg_rasterize_text_font.rs"]

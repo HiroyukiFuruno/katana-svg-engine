@@ -1,5 +1,4 @@
-use super::cmap_directory;
-use crate::markdown::svg_rasterize::text_shaping::fallback::test_support::{
+use super::fallback::test_support::{
     B_CMAP_LENGTH, SFNT_CHECKSUM_WORD_BYTES, b_cmap, sfnt_checksum,
 };
 
@@ -7,18 +6,25 @@ const SFNT_TABLE_CHECKSUM_OFFSET: usize = 4;
 const SFNT_TABLE_LENGTH_OFFSET: usize = 12;
 const HEAD_CHECKSUM_ADJUSTMENT_OFFSET: usize = 8;
 const SFNT_CHECKSUM_MAGIC: u32 = 0xB1B0_AFBA;
+type CmapDirectory = Result<(usize, usize, usize), String>;
 
-#[test]
-fn cmap_rewrite_rejects_an_invalid_sfnt_signature() {
+pub(super) fn assert_cmap_rewrite_rejects_an_invalid_sfnt_signature(
+    cmap_directory: fn(&[u8]) -> CmapDirectory,
+) {
     let mut font = crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES.to_vec();
     font[..4].copy_from_slice(b"bad!");
     assert_eq!(
-        font_with_only_b_cmap(&font).err().as_deref(),
+        font_with_only_b_cmap(&font, cmap_directory)
+            .err()
+            .as_deref(),
         Some("font invalid")
     );
 }
 
-pub(super) fn font_with_only_b_cmap(font: &[u8]) -> Result<Vec<u8>, String> {
+pub(super) fn font_with_only_b_cmap(
+    font: &[u8],
+    cmap_directory: impl FnOnce(&[u8]) -> CmapDirectory,
+) -> Result<Vec<u8>, String> {
     let (record, offset, head) = cmap_directory(font)?;
     let glyph = rustybuzz::ttf_parser::Face::parse(font, 0)
         .map_err(|_| "font invalid")?
