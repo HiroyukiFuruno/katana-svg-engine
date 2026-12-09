@@ -133,6 +133,24 @@ fn textless_opacity_group_keeps_the_existing_resvg_route() -> Result<(), String>
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_component_transfer_group_uses_the_existing_text_route() -> Result<(), String> {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><defs><filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="40" height="40" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="linear" slope="1" intercept="0"/><feFuncG type="linear" slope="1" intercept="0"/><feFuncB type="linear" slope="1" intercept="0"/><feFuncA type="identity"/></feComponentTransfer></filter></defs><g filter="url(#f)"><text x="2" y="20" font-family="Arial" font-size="12">text</text></g></svg>"##;
+    let rendered = render_source(svg)?;
+    assert!(rendered.calls > 0 && rendered.handled);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_shadow_group_uses_the_existing_text_route() -> Result<(), String> {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs><filter id="s" x="0" y="0" width="100" height="100" color-interpolation-filters="sRGB"><feDropShadow dx="4" dy="0" stdDeviation="0" flood-color="red" flood-opacity="1" x="0" y="0" width="100" height="100"/></filter></defs><g filter="url(#s)"><rect x="20" y="20" width="10" height="10" fill="blue"/><text x="20" y="40" font-family="Arial" font-size="18">text</text></g></svg>"##;
+    let rendered = render_source(svg)?;
+    assert!(rendered.calls > 0 && rendered.handled);
+    Ok(())
+}
+
 struct RenderedText {
     pixmap: Pixmap,
     calls: usize,
