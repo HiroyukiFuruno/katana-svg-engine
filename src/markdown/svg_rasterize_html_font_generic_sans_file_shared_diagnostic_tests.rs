@@ -166,3 +166,21 @@ pub use validator_boundaries::{
     actual_file_shared_capture_validators_reject_missing_provenance_and_live_owners,
     actual_shared_audit_rejects_additional_boundary_mutations,
 };
+
+#[test]
+fn tree_parse_samples_accepts_nonnegative_values_and_rejects_malformed_values() {
+    let valid = vec![
+        serde_json::json!({"stage": "known_parse_result", "treeParseNs": 0}),
+        serde_json::json!({"stage": "known_parse_result", "treeParseNs": 12}),
+    ];
+    assert_eq!(support::tree_parse_samples(&valid).unwrap(), vec![0, 12]);
+
+    let malformed = vec![serde_json::json!({
+        "stage": "known_parse_result",
+        "treeParseNs": -1
+    })];
+    assert_eq!(
+        support::tree_parse_samples(&malformed).err().as_deref(),
+        Some("treeParseNs is not a nonnegative integer")
+    );
+}
