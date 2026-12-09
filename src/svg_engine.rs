@@ -39,6 +39,26 @@ fn init_test_logger() {
 #[path = "../vendor/svg-engine/resvg/lib.rs"]
 pub mod resvg;
 
+#[cfg(test)]
+mod logger_tests {
+    use katana_render_support::process::ProcessService;
+
+    const LOGGER_CHILD: &str = "KRR_SVG_TEST_LOGGER_CHILD";
+    const TEST_CASE: &str = "svg_engine::logger_tests::accepts_an_existing_warn_logger";
+
+    #[test]
+    fn accepts_an_existing_warn_logger() -> Result<(), Box<dyn std::error::Error>> {
+        /* WHY: プロセス全体のロガーを並行テストと共有しない。 */
+        if ProcessService::enter_isolated_test_child(LOGGER_CHILD, TEST_CASE)? {
+            env_logger::Builder::new()
+                .filter_level(log::LevelFilter::Warn)
+                .try_init()?;
+            super::init_test_logger();
+        }
+        Ok(())
+    }
+}
+
 #[rustfmt::skip]
 #[path = "../vendor/svg-engine/usvg/lib.rs"]
 pub mod usvg;
@@ -50,3 +70,39 @@ mod truncated_outline_fixture;
 #[cfg(test)]
 #[path = "svg_engine_writer_tests.rs"]
 mod writer_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_parser_boundary_tests.rs"]
+mod parser_boundary_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_parser_image_tests.rs"]
+mod parser_image_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_parser_image_zero_size_tests.rs"]
+mod parser_image_zero_size_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_parser_converter_tests.rs"]
+mod parser_converter_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_parser_style_boundary_tests.rs"]
+mod parser_style_boundary_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_filter_parser_model_tests.rs"]
+mod filter_parser_model_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_use_boundary_coverage_tests.rs"]
+mod use_boundary_coverage_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_render_tests.rs"]
+mod render_tests;
+
+#[cfg(test)]
+#[path = "svg_engine_viewbox_tests.rs"]
+mod viewbox_tests;

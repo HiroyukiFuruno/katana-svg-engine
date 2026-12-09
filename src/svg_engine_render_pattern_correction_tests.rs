@@ -6,14 +6,16 @@ use tiny_skia::Pixmap;
 #[path = "svg_engine_render_pattern_correction_contract_tests.rs"]
 mod contract_tests;
 
-const MANIFEST: &str = "tests/svg-engine-fixtures/browser-corrections/pattern/manifest.json";
+const MANIFEST: &str = "tests/fixtures/svg-engine/browser-corrections/pattern/manifest.json";
+const MANIFEST_FIXTURE_ROOT: &str = "tests/fixtures/svg-engine";
+const CHECKOUT_FIXTURE_ROOT: &str = "tests/svg-engine-fixtures";
 const MANIFEST_SHA: &str = "fcf2525111a1183588846ac2e9ff6c028084de8edb4614ae8b8c36837bc4303d";
 const CAPTURE_SIZE: u32 = 300;
 const RGBA_CHANNELS: usize = 4;
 const ALPHA_INDEX: usize = 3;
 const ALPHA_MAX: u32 = 255;
 const ALPHA_ROUNDING: u32 = 127;
-const UPSTREAM: &str = "tests/svg-engine-fixtures/upstream/resvg/tests/tests/";
+const UPSTREAM: &str = "tests/fixtures/svg-engine/upstream/resvg/tests/tests/";
 const MEMBERS: [&str; 9] = [
     "paint-servers/pattern/pattern-on-child.svg",
     "paint-servers/pattern/recursive-on-child.svg",
@@ -56,7 +58,7 @@ struct Case {
 }
 
 fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf()
 }
 
 fn hash(bytes: &[u8]) -> String {
@@ -67,13 +69,21 @@ fn hash(bytes: &[u8]) -> String {
 }
 
 pub(super) fn is_member(input: &Path) -> bool {
-    MEMBERS
-        .iter()
-        .any(|member| input.ends_with(Path::new(&format!("{UPSTREAM}{member}"))))
+    MEMBERS.iter().any(|member| {
+        fixture_path(&format!("{UPSTREAM}{member}")).is_ok_and(|path| input.ends_with(path))
+    })
+}
+
+fn fixture_path(logical_path: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(logical_path)
+        .strip_prefix(MANIFEST_FIXTURE_ROOT)
+        .map_err(|error| format!("invalid fixture path {logical_path}: {error}"))?;
+    Ok(Path::new(CHECKOUT_FIXTURE_ROOT).join(relative))
 }
 
 fn read_pinned(root: &Path, path: &str, expected: &str) -> Result<Vec<u8>, String> {
-    let bytes = std::fs::read(root.join(path)).map_err(|error| format!("read {path}: {error}"))?;
+    let bytes = std::fs::read(root.join(fixture_path(path)?))
+        .map_err(|error| format!("read {path}: {error}"))?;
     if hash(&bytes) != expected {
         return Err(format!("checksum mismatch: {path}"));
     }
@@ -115,7 +125,7 @@ fn validate_metadata(manifest: &Manifest) -> Result<(), String> {
         || manifest.font_loading != "base64 embedded; document.fonts.ready awaited"
         || manifest.capture != "SVG element dimensions verified"
         || manifest.font
-            != "tests/svg-engine-fixtures/upstream/resvg/tests/fonts/NotoSans-Regular.ttf"
+            != "tests/fixtures/svg-engine/upstream/resvg/tests/fonts/NotoSans-Regular.ttf"
     {
         return Err("invalid browser capture metadata".into());
     }
@@ -139,7 +149,7 @@ fn validate_case(root: &Path, manifest: &Manifest, member: &str) -> Result<(), S
         .ok_or("invalid stem")?;
     if case.upstream != source.replace(".svg", ".png")
         || case.browser
-            != format!("tests/svg-engine-fixtures/browser-corrections/pattern/{stem}.png")
+            != format!("tests/fixtures/svg-engine/browser-corrections/pattern/{stem}.png")
     {
         return Err(format!("invalid fixture paths: {source}"));
     }
@@ -199,7 +209,7 @@ pub(super) fn assert_corrected(input: &Path, pixmap: &Pixmap) -> Result<(), Stri
     let case = manifest
         .cases
         .iter()
-        .find(|case| input.ends_with(Path::new(&case.source)))
+        .find(|case| fixture_path(&case.source).is_ok_and(|path| input.ends_with(path)))
         .ok_or("unknown pattern fixture")?;
     if (pixmap.width(), pixmap.height()) != (manifest.width, manifest.height) {
         return Err("native pattern dimensions differ".into());

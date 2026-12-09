@@ -12,8 +12,7 @@ mod recursion;
 #[path = "svg_engine_parser_marker_boundary_tests.rs"]
 mod parser_boundary;
 
-const FIXTURE_DIR: &str =
-    "tests/svg-engine-fixtures/upstream/resvg/tests/tests/painting/marker";
+const FIXTURE_DIR: &str = "tests/svg-engine-fixtures/upstream/resvg/tests/tests/painting/marker";
 const SCALE: f32 = 1.0;
 const LEFT_END: u32 = 60;
 const RIGHT_START: u32 = 140;

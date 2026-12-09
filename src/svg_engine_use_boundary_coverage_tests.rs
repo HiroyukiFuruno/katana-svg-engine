@@ -10,8 +10,7 @@ const CLIPPED_GREEN: [u8; RGBA_CHANNELS] = [0, 128, 0, 255];
 const EMPTY_PIXEL: [u8; RGBA_CHANNELS] = [0, 0, 0, 0];
 const BLUE_PIXEL: [u8; RGBA_CHANNELS] = [0, 0, 255, 255];
 const RED_PIXEL: [u8; RGBA_CHANNELS] = [255, 0, 0, 255];
-const FIXTURE_ROOT: &str =
-    "tests/svg-engine-fixtures/upstream/resvg/tests/tests/masking/clipPath";
+const FIXTURE_ROOT: &str = "tests/svg-engine-fixtures/upstream/resvg/tests/tests/masking/clipPath";
 
 #[rstest]
 #[case::referenced_path("with-use-child.svg", CLIPPED_GREEN)]

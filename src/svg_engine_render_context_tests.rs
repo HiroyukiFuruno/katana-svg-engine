@@ -25,9 +25,7 @@ const ZERO_BBOX_SAMPLE: PixelSample = pixel_sample(150, 277, [0, 64, 0, 128]);
 
 #[rstest]
 fn upstream_context_cases_match_rendering_contract(
-    #[files(
-        "tests/svg-engine-fixtures/upstream/resvg/tests/tests/painting/context/**/*.svg"
-    )]
+    #[files("tests/svg-engine-fixtures/upstream/resvg/tests/tests/painting/context/**/*.svg")]
     input: PathBuf,
 ) -> Result<(), String> {
     /* WHY: 暗黙marker clipの既存hard-edge仕様に従い、境界の文脈色とclip契約を検証する。 */

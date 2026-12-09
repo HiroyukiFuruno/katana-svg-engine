@@ -11,9 +11,8 @@ mod clone_tree;
 #[path = "svg_engine_render_painting_partition_tests.rs"]
 mod partition;
 
-const INVENTORY: &str = include_str!(
-    "../tests/svg-engine-fixtures/browser-corrections/marker/capture-cases.json"
-);
+const INVENTORY: &str =
+    include_str!("../tests/svg-engine-fixtures/browser-corrections/marker/capture-cases.json");
 const CASE_COUNT: usize = 48;
 
 #[derive(Deserialize)]
@@ -60,8 +59,7 @@ impl MarkerLegacyAa {
 }
 
 fn fixture_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/svg-engine-fixtures/upstream/resvg/tests")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/svg-engine-fixtures/upstream/resvg/tests")
 }
 
 fn read_inventory() -> Result<Inventory, String> {
@@ -217,9 +215,7 @@ fn assert_external_image(root: &Path) -> Result<(), String> {
     let bytes =
         std::fs::read(root.join("resources/image.svg")).map_err(|error| error.to_string())?;
     if bytes
-        != include_bytes!(
-            "../tests/svg-engine-fixtures/upstream/resvg/tests/resources/image.svg"
-        )
+        != include_bytes!("../tests/svg-engine-fixtures/upstream/resvg/tests/resources/image.svg")
     {
         return Err("external image source changed".into());
     }
