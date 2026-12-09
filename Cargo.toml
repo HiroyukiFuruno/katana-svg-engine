@@ -11,6 +11,11 @@ publish = false
 [workspace]
 resolver = "2"
 
+[profile.krr-coverage]
+inherits = "dev"
+debug = 0
+incremental = false
+
 [lib]
 path = "src/lib.rs"
 

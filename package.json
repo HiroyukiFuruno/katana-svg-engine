@@ -1,0 +1,8 @@
+{
+  "name": "katana-svg-engine-validation",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#3336a89c41cf6717ae10d65e362a0a9f541d5c4b"
+  }
+}
