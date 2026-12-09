@@ -1,0 +1,4 @@
+/assets/** -text
+/tests/fixtures/** -text
+/tests/svg-engine-fixtures/** -text
+/vendor/** -text
