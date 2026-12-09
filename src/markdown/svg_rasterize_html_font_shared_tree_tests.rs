@@ -1,15 +1,29 @@
 use super::super::super::{HtmlFontRequest, discovery_cache, lazy_parse, raster_observer, sources};
 use super::{SVG, TEXT};
 use crate::markdown::svg_rasterize::{SvgRasterizeOps, text_shaping};
+use katana_render_support::process::ProcessService;
 use resvg::usvg::{self, fontdb::Source};
 use std::sync::{Arc, Weak};
 
 type WeakBytes = Weak<dyn AsRef<[u8]> + Send + Sync>;
 
 const NORMAL_WEIGHT: u16 = 400;
+const CHILD_CASE: &str = "KRR_HTML_FONT_SHARED_TREE_CHILD";
+const CASE_NAME: &str = concat!(
+    module_path!(),
+    "::lazy_sharedfile_tree_and_clone_keep_maps_until_final_tree_drop"
+);
 
 #[test]
 fn lazy_sharedfile_tree_and_clone_keep_maps_until_final_tree_drop() -> Result<(), String> {
+    let local_case_name = CASE_NAME
+        .strip_prefix(concat!(env!("CARGO_CRATE_NAME"), "::"))
+        .ok_or("shared-font test case is outside this crate")?;
+    if !ProcessService::enter_isolated_test_child(CHILD_CASE, local_case_name)
+        .map_err(|error| error.to_string())?
+    {
+        return Ok(());
+    }
     let observer = raster_observer::Scope::enter();
     let tree = lazy_parse::parse(SVG, SVG).map_err(|error| error.to_string())?;
     assert_known_shared_route(&observer.snapshot());
