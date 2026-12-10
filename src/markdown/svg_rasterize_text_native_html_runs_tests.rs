@@ -120,3 +120,73 @@ fn native_run_advance_rejects_a_real_face_with_duplicate_variations() -> Result<
     assert_eq!(advance, None);
     Ok(())
 }
+
+#[test]
+fn native_run_paint_preserves_real_face_alias_text_and_variations() -> Result<(), Box<dyn Error>> {
+    let directory = tempfile::tempdir()?;
+    let fixture = roboto_flex(&directory)?;
+    let plan = RunPlan {
+        database: Arc::new(fixture.database.clone()),
+        runs: vec![Run {
+            face: RunFace::Native(Arc::new(variable_face(&fixture))),
+            text: "A".into(),
+        }],
+    };
+
+    let runs = plan.paint_runs().ok_or("native paint run rejected")?;
+    assert_eq!(runs.len(), 1);
+    assert_eq!(runs[0].family, "Roboto Flex");
+    assert_eq!(runs[0].text, "A");
+    assert_eq!(runs[0].variations.len(), 1);
+    assert_eq!(runs[0].variations[0].tag, *b"wdth");
+    Ok(())
+}
+
+#[test]
+fn native_run_face_merging_requires_the_same_real_face_and_variations() -> Result<(), Box<dyn Error>>
+{
+    let directory = tempfile::tempdir()?;
+    let fixture = roboto_flex(&directory)?;
+    let first = Arc::new(variable_face(&fixture));
+    let same = first.clone();
+    let different = Arc::new(duplicate_width_face(&fixture));
+
+    assert!(super::same_run_face(
+        &RunFace::Native(first),
+        &RunFace::Native(same)
+    ));
+    assert!(!super::same_run_face(
+        &RunFace::Native(Arc::new(variable_face(&fixture))),
+        &RunFace::Native(different)
+    ));
+    assert!(super::same_run_face(
+        &RunFace::Existing(ID::dummy()),
+        &RunFace::Existing(ID::dummy())
+    ));
+    Ok(())
+}
+
+#[test]
+fn native_run_source_path_reports_the_real_fixture_file() -> Result<(), Box<dyn Error>> {
+    let directory = tempfile::tempdir()?;
+    let fixture = roboto_flex(&directory)?;
+    let face = fixture
+        .database
+        .face(fixture.face_id)
+        .ok_or("fixture face missing")?;
+
+    assert_eq!(super::source_path(face), Some(fixture.path.as_path()));
+    Ok(())
+}
+
+#[test]
+fn native_run_plan_does_not_enter_for_plain_latin_text() {
+    let style = super::HtmlFontStyle {
+        family: "Roboto Flex",
+        size: FONT_SIZE,
+        weight: 400,
+        italic: false,
+        language: None,
+    };
+    assert!(RunPlan::build("ABC", style).is_none());
+}
