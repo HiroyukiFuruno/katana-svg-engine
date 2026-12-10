@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#c3f4eec298cec1a7e543b3eb8d14b3f3e6afe91b"
+    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#9212ead34922a2e26a5337359ba2e691dd3a5679"
   }
 }
