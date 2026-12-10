@@ -38,7 +38,7 @@ jobs:
   paired-coverage:
     name: Verify SVG and HTML release candidate coverage
     if: github.ref == 'refs/heads/main' && github.ref_protected
-    uses: HiroyukiFuruno/katana-render-validation/.github/workflows/svg-html-candidate-coverage.yml@0e9e33991c66bca5e52c966b32a3f785e1606ce0
+    uses: HiroyukiFuruno/katana-render-validation/.github/workflows/svg-html-candidate-coverage.yml@7cb6faf34abe183daa33cea06108d73495ec9f4a
     with:
       svg-commit: ${{ github.sha }}
       bridge-commit: ${{ inputs.bridge-commit }}
@@ -60,7 +60,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: '1.100.1'
-      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@e0ea7b87a366f077f991865dcaac16c5e011d6b0
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@84b4d253f0a018c30e3da9acb47cd9f6af85b89c
         with:
           mode: ${{ inputs.publish && 'publish' || 'check' }}
           package: ${{ inputs.package }}
