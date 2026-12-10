@@ -55,11 +55,22 @@ fn embedded_text_detection_checks_document_and_image_types() {
     }
     let invalid_url = r#"<image href="not-a-data-url"/>"#;
     assert!(embedded_drawio_text_markup(&wrap("drawio", invalid_url)).is_none());
+    let incomplete_svg_url = r#"<image href="data:image/svg+xml"/>"#;
+    assert!(embedded_drawio_text_markup(&wrap("drawio", incomplete_svg_url)).is_none());
     assert!(
         embedded_drawio_text_markup(
             "<svg aria-roledescription=\"drawio\"><image href=\"data:image/svg+xml"
         )
         .is_none()
+    );
+}
+
+#[test]
+fn portable_html_font_names_preserves_an_existing_portable_family() {
+    let svg = r#"<svg><text font-family="sans-serif">x</text></svg>"#;
+    assert_eq!(
+        SvgRasterizeOps::portable_html_font_names(svg.to_owned()).as_deref(),
+        Ok(svg)
     );
 }
 
