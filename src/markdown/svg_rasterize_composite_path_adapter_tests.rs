@@ -114,9 +114,33 @@ fn path_adapter_handles_square_caps_and_bevel_joins() -> Result<(), String> {
 fn path_adapter_rejects_non_solid_stroke_and_miter_clip_join() -> Result<(), String> {
     for svg in [
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><defs><linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs><path d="M4 4H20V20H4Z" fill="#ff0000" stroke="url(#g)" stroke-width="2"/></svg>"##,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><defs><linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs><path d="M4 4H20V20H4Z" fill="url(#g)"/></svg>"##,
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M4 4H20V20H4Z" fill="none" stroke="#00ff00" stroke-width="2" stroke-linejoin="miter-clip"/></svg>"##,
     ] {
         assert!(!render_adapter_svg(svg)?.0);
+    }
+    Ok(())
+}
+
+#[test]
+fn path_adapter_exercises_stroke_opacity_dash_caps_and_joins() -> Result<(), String> {
+    let partial_stroke = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M4 4H20" fill="none" stroke="#00ff00" stroke-opacity="0.5" stroke-width="2"/></svg>"##;
+    assert!(!render_adapter_svg(partial_stroke)?.0);
+
+    let dashed = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path d="M8 32H56" fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="6 3" stroke-dashoffset="2" stroke-linecap="butt" stroke-linejoin="miter"/></svg>"##;
+    assert!(render_adapter_svg(dashed)?.0);
+
+    for cap in ["butt", "round", "square"] {
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path d="M16 32H48" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="{cap}"/></svg>"##
+        );
+        assert!(render_adapter_svg(&svg)?.0);
+    }
+    for join in ["miter", "round", "bevel"] {
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path d="M16 48L32 16L48 48" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="{join}"/></svg>"##
+        );
+        assert!(render_adapter_svg(&svg)?.0);
     }
     Ok(())
 }

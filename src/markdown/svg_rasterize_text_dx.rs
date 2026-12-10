@@ -132,3 +132,40 @@ fn featured_metrics(
 ) -> Option<Vec<(f32, f32)>> {
     shape_run_character_metrics_with_trim(database, face_id, run, font, settings)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        FontShape, TextDxState, TextSpacingTrim, html_font_db_for_measured_text, matching_font_face,
+    };
+
+    #[test]
+    fn append_runs_uses_without_following_context_before_the_final_run() {
+        let database = html_font_db_for_measured_text("Noto Sans", "AV", 400, false);
+        let face = matching_font_face(&database, "Noto Sans", 400, false)
+            .expect("bundled Noto Sans face must be available");
+        let mut state = TextDxState::new(2);
+        state
+            .append_runs(
+                &database,
+                vec![(face, "A".to_owned()), (face, "V".to_owned())],
+                FontShape::new(16.0, 400, false)
+                    .with_trim(TextSpacingTrim::NormalWithFollowing('V')),
+                Some("\"kern\" 0"),
+            )
+            .expect("both real font runs must shape");
+        assert_eq!(state.values.len(), 2);
+
+        let mut unresolved = TextDxState::new(1);
+        assert_eq!(
+            unresolved.append_runs(
+                &database,
+                vec![(resvg::usvg::fontdb::ID::dummy(), "A".to_owned())],
+                FontShape::new(16.0, 400, false),
+                Some("\"kern\" 0"),
+            ),
+            None
+        );
+        assert!(unresolved.values.is_empty());
+    }
+}

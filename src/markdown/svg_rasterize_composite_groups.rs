@@ -9,6 +9,10 @@ mod opacity;
 #[path = "svg_rasterize_composite_groups_opacity_tests.rs"]
 mod opacity_tests;
 
+#[cfg(test)]
+#[path = "svg_rasterize_composite_groups_opacity_unit_tests.rs"]
+mod opacity_unit_tests;
+
 pub(super) fn render_group_node(
     node: &usvg::Node,
     group: &usvg::Group,

@@ -161,3 +161,15 @@ fn empty_svg_text_has_zero_advance_and_no_ink() -> Result<(), &'static str> {
     assert_eq!(super::union_ink_bounds(None, None), None);
     Ok(())
 }
+
+#[test]
+fn measured_svg_runs_keep_the_largest_available_layout_ascent() {
+    let mut ascent = None;
+    super::include_layout_ascent(&mut ascent, Some(12.0));
+    super::include_layout_ascent(&mut ascent, Some(10.0));
+    assert_eq!(ascent, Some(12.0));
+
+    super::include_layout_ascent(&mut ascent, Some(16.0));
+    super::include_layout_ascent(&mut ascent, None);
+    assert_eq!(ascent, Some(16.0));
+}
