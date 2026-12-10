@@ -1,11 +1,7 @@
-name: SVG native coverage
+name: SVG standalone coverage audit
 
+# 公開判定はHTMLで実行されるSVG処理を含む、同じ配布候補の合算証跡で行う。
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -17,8 +13,7 @@ concurrency:
 
 jobs:
   coverage:
-    name: SVG native coverage (Linux x64)
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    name: SVG standalone coverage audit (Linux x64)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
