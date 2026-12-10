@@ -1,6 +1,8 @@
 use super::{embedded_background, embedded_background_with_lookup, solid_background};
 use crate::markdown::svg_rasterize::SvgRasterizeOps;
 use base64::{Engine, engine::general_purpose::STANDARD};
+use resvg::usvg;
+use std::sync::Arc;
 
 #[test]
 fn unavailable_closing_tag_preserves_the_original_svg() {
@@ -110,4 +112,16 @@ fn prefixed_svg_and_important_background_preserve_xml_and_cascade()
     assert_eq!(rect.attribute("fill"), Some("#fff"));
     assert_eq!(rect.attribute("x"), Some("2"));
     Ok(())
+}
+
+#[test]
+fn non_svg_data_resolver_preserves_the_original_bytes() {
+    let bytes = Arc::new(vec![137, 80, 78, 71]);
+    let resolver = super::image_resolver();
+    let options = usvg::Options::default();
+    let resolved = (resolver.resolve_data)("image/png", bytes.clone(), &options);
+    match resolved {
+        Some(usvg::ImageKind::PNG(actual)) => assert_eq!(actual.as_ref(), bytes.as_ref()),
+        _ => panic!("non-SVG data was not passed through the default resolver"),
+    }
 }

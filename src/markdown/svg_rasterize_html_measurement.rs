@@ -149,3 +149,7 @@ impl SvgRasterizeOps {
         text_shaping::html_text_font_runs(text, font_family, font_weight, italic)
     }
 }
+
+#[cfg(test)]
+#[path = "svg_rasterize_html_measurement_tests.rs"]
+mod tests;

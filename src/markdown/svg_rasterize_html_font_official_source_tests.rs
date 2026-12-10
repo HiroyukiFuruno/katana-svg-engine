@@ -1,5 +1,5 @@
 use super::{HtmlFontRequest, build_html_font_db};
-use crate::markdown::svg_rasterize::font::requested_drawio_font_source;
+use crate::markdown::svg_rasterize::{SvgRasterizeOps, font::requested_drawio_font_source};
 use resvg::usvg::fontdb::{Family, Query};
 
 const OFFICIAL_FAMILIES: [(&str, &str); 3] = [
@@ -19,6 +19,16 @@ fn drawio_official_source_fonts_are_loaded_only_when_requested() {
             .iter()
             .any(|(name, _)| name.eq_ignore_ascii_case("Architects Daughter"))
     }));
+}
+
+#[test]
+fn bundled_drawio_font_public_route_normalizes_family_names() {
+    assert!(SvgRasterizeOps::has_bundled_drawio_font(
+        "Architects Daughter"
+    ));
+    assert!(SvgRasterizeOps::has_bundled_drawio_font("ROCK SALT"));
+    assert!(SvgRasterizeOps::has_bundled_drawio_font("Permanent Marker"));
+    assert!(!SvgRasterizeOps::has_bundled_drawio_font("Arial"));
 }
 
 fn assert_requested_family(family: &str, display_name: &str) {
