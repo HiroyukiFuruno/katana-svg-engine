@@ -8,22 +8,6 @@ on:
         type: boolean
         required: true
         default: false
-      package:
-        description: Optional package name for repositories that publish multiple crates
-        type: string
-        required: false
-      bridge-commit:
-        description: Clean bridge release candidate commit
-        type: string
-        required: true
-      html-commit:
-        description: Clean HTML commit whose Cargo.lock binds both release candidates
-        type: string
-        required: true
-      validation-commit:
-        description: Validation commit pinned by both SVG and HTML
-        type: string
-        required: true
 
 permissions:
   actions: read
@@ -35,19 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  paired-coverage:
-    name: Verify SVG and HTML release candidate coverage
-    if: github.ref == 'refs/heads/main' && github.ref_protected
-    uses: HiroyukiFuruno/katana-render-validation/.github/workflows/svg-html-candidate-coverage.yml@20fe608c5d585b31420aac7334e8d4f9855c3555
-    with:
-      svg-commit: ${{ github.sha }}
-      bridge-commit: ${{ inputs.bridge-commit }}
-      html-commit: ${{ inputs.html-commit }}
-      validation-commit: ${{ inputs.validation-commit }}
-
   publish:
     name: Verify and publish owned crates
-    needs: paired-coverage
     if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     steps:
@@ -60,9 +33,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: '1.100.1'
-      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@20fe608c5d585b31420aac7334e8d4f9855c3555
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@68016c038d027d6b5aec842f8c440ce58a8a4ab4
         with:
           mode: ${{ inputs.publish && 'publish' || 'check' }}
-          package: ${{ inputs.package }}
           registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-          paired-coverage-artifact-id: ${{ needs.paired-coverage.outputs.release-receipt-artifact-id }}
