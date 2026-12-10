@@ -7,6 +7,8 @@ license = "MIT OR Apache-2.0"
 description = "SVG parsing, font selection, and rasterization for KatanA."
 repository = "https://github.com/HiroyukiFuruno/katana-svg-engine"
 publish = ["crates-io"]
+# 基準画像は所有repoの比較検査で保持し、crates.ioの配布上限に収める。
+exclude = ["tests/svg-engine-fixtures/upstream/resvg/tests/tests/**/*.png"]
 
 [workspace]
 resolver = "2"
