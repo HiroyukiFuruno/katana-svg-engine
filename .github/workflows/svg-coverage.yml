@@ -61,3 +61,34 @@ jobs:
       - name: Show uncovered Rust source lines
         if: failure() && steps.coverage-report.outcome == 'success'
         run: cargo llvm-cov report --workspace --profile krr-coverage --locked --show-missing-lines --ignore-filename-regex '^$'
+      - name: Report unmapped zero-count LLVM regions
+        if: failure() && steps.coverage-report.outcome == 'success'
+        run: |
+          python3 -B - <<'PY'
+          import json
+          import subprocess
+          from pathlib import Path
+
+          root = Path.cwd()
+          tracked = set(subprocess.check_output(["git", "ls-files", "--", "*.rs"], text=True).splitlines())
+          report = json.loads((root / "tmp/quality/standalone-performance-coverage/root.json").read_bytes())
+          for mapping in report["data"]:
+              for source in mapping["files"]:
+                  path = Path(source["filename"]).resolve()
+                  if not path.is_relative_to(root):
+                      continue
+                  relative = path.relative_to(root).as_posix()
+                  lines = source["summary"]["lines"]
+                  if relative not in tracked or lines["covered"] == lines["count"]:
+                      continue
+                  segments = source["segments"]
+                  print(json.dumps({
+                      "source": relative,
+                      "lines": lines,
+                      "zeroCountSpans": [
+                          {"start": start[:2], "end": end[:2], "flags": start[3:]}
+                          for start, end in zip(segments, segments[1:])
+                          if start[2] == 0 and start[3]
+                      ],
+                  }, separators=(",", ":")))
+          PY

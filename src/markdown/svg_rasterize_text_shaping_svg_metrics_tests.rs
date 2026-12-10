@@ -173,3 +173,34 @@ fn measured_svg_runs_keep_the_largest_available_layout_ascent() {
     super::include_layout_ascent(&mut ascent, None);
     assert_eq!(ascent, Some(16.0));
 }
+
+#[test]
+fn svg_shaping_rejects_unrepresentable_font_sizes() {
+    for size in [f32::NAN, -1.0, f32::MAX, 32_768.0, f32::MIN_POSITIVE] {
+        assert!(
+            super::validated_svg_font_shape(size, 400, false).is_none(),
+            "{size}"
+        );
+    }
+    assert!(super::validated_svg_font_shape(16.0, 400, false).is_some());
+}
+
+#[test]
+fn unused_svg_primary_strut_does_not_open_an_unavailable_face() {
+    let database = resvg::usvg::fontdb::Database::new();
+    let missing = resvg::usvg::fontdb::ID::dummy();
+    let font = super::FontShape::new(16.0, 400, false);
+    let mut unmeasured = super::empty_svg_text_metrics(f32::NEG_INFINITY, f32::NEG_INFINITY);
+    assert_eq!(
+        super::include_svg_primary_strut(&database, missing, font, false, &mut unmeasured),
+        Some(())
+    );
+    assert_eq!(unmeasured.ascent, f32::NEG_INFINITY);
+
+    let mut measured = super::empty_svg_text_metrics(12.0, 4.0);
+    assert_eq!(
+        super::include_svg_primary_strut(&database, missing, font, true, &mut measured),
+        Some(())
+    );
+    assert_eq!((measured.ascent, measured.descent), (12.0, 4.0));
+}

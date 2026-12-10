@@ -28,7 +28,7 @@ pub(super) fn assert_cmap_rewrite_rejects_an_invalid_sfnt_signature(
 
 pub(super) fn font_with_only_b_cmap(
     font: &[u8],
-    cmap_directory: impl FnOnce(&[u8]) -> CmapDirectory,
+    cmap_directory: fn(&[u8]) -> CmapDirectory,
 ) -> Result<Vec<u8>, String> {
     let (record, offset, head) = cmap_directory(font)?;
     let glyph = rustybuzz::ttf_parser::Face::parse(font, 0)
