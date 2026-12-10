@@ -4,6 +4,33 @@ import { createContext, runInContext } from "node:vm";
 
 const RUNTIME_DIRECTORY = new URL("./dom/", import.meta.url);
 
+function measureSvgPath(pathData: string) {
+  const context = createContext({ pathData });
+  for (const name of ["dom_layout.js", "svg_path_bounds.js", "dom_svg_path_native.js"]) {
+    runInContext(readFileSync(new URL(name, RUNTIME_DIRECTORY), "utf8"), context);
+  }
+  return runInContext("katanaSvgParsedPathBox(pathData)", context, { timeout: 1000 }) as {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null;
+}
+
+test("truncated SVG path operands terminate without changing valid geometry", () => {
+  expect(measureSvgPath("M 10")).toBeNull();
+  const validBounds = {
+    x: 10,
+    y: 20,
+    width: 20,
+    height: 20,
+    w: 20,
+    h: 20,
+  };
+  expect(measureSvgPath("M 10 20 L 30 40")).toEqual(validBounds);
+  expect(measureSvgPath("M 10 20 L 30 40 100 L 400 500")).toEqual(validBounds);
+});
+
 function measurePlainText(diagramType: string, text: string) {
   const context = createContext({
     KatanaNode: class {},

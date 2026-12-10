@@ -34,7 +34,11 @@ function katanaOffsetNumberListBox(value, offset) {
 function katanaParsedSerializedPathDataBox(pathData) {
   const parser = katanaPathParser(pathData);
   while (parser.index < parser.tokens.length) {
+    const previousIndex = parser.index;
     katanaReadPathCommand(parser);
+    if (parser.index === previousIndex) {
+      break;
+    }
   }
   return katanaNumberPairsBox(parser.points);
 }

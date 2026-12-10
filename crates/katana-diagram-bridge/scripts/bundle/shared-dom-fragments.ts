@@ -14,6 +14,7 @@ const provenanceSchema = z.strictObject({
     z.strictObject({
       path: z.string().regex(/^[a-z0-9_]+\.js$/u),
       source: z.string().min(1),
+      sourceSha256: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
       sha256: z.string().regex(/^[a-f0-9]{64}$/u),
     }),
   ).length(27),

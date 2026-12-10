@@ -95,7 +95,8 @@
     {
       "path": "svg_path_bounds.js",
       "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/svg_path_bounds.js",
-      "sha256": "07398a4c10b8333335845a5abc7e1bc7bc235f7dadffe27a6705c6586241b558"
+      "sourceSha256": "07398a4c10b8333335845a5abc7e1bc7bc235f7dadffe27a6705c6586241b558",
+      "sha256": "30d358ef700a95dea889c3d53576b1c4cfc4a35c5b960cf9f77049ee8edca510"
     },
     {
       "path": "dom_text_font_context.js",
