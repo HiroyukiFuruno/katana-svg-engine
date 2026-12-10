@@ -1,6 +1,11 @@
 use super::fallback::test_support::{
     B_CMAP_LENGTH, SFNT_CHECKSUM_WORD_BYTES, b_cmap, sfnt_checksum,
 };
+use std::io::Write;
+
+#[cfg(test)]
+#[path = "svg_rasterize_text_cmap_test_support_tests.rs"]
+mod tests;
 
 const SFNT_TABLE_CHECKSUM_OFFSET: usize = 4;
 const SFNT_TABLE_LENGTH_OFFSET: usize = 12;
@@ -60,35 +65,10 @@ pub(super) fn rewrite_with_same_modified_time(
     bytes: &[u8],
 ) -> std::io::Result<()> {
     let modified = std::fs::metadata(path)?.modified()?;
-    std::fs::write(path, bytes)?;
-    std::fs::OpenOptions::new()
+    let mut file = std::fs::OpenOptions::new()
         .write(true)
-        .open(path)?
-        .set_times(std::fs::FileTimes::new().set_modified(modified))
-}
-
-#[test]
-fn cmap_rewrite_rejects_font_bytes_that_do_not_decode_after_directory_lookup() {
-    assert_eq!(
-        font_with_only_b_cmap(b"invalid font", |_| Ok((0, 0, 0))),
-        Err("font invalid".to_owned())
-    );
-}
-
-#[test]
-fn cmap_rewrite_rejects_a_font_without_the_requested_latin_glyph() {
-    let japanese_font =
-        include_bytes!("../../tests/fixtures/fonts/han-kerning/NotoSansCJKjp-han14.otf");
-    assert_eq!(
-        font_with_only_b_cmap(japanese_font, |_| Ok((0, 0, 0))),
-        Err("B glyph missing".to_owned())
-    );
-}
-
-#[test]
-fn cmap_fixture_rewrite_cannot_replace_a_directory_with_font_bytes() -> std::io::Result<()> {
-    let directory = tempfile::tempdir()?;
-    assert!(rewrite_with_same_modified_time(directory.path(), b"font").is_err());
-    assert!(directory.path().is_dir());
-    Ok(())
+        .truncate(true)
+        .open(path)?;
+    file.write_all(bytes)?;
+    file.set_times(std::fs::FileTimes::new().set_modified(modified))
 }
