@@ -63,8 +63,10 @@ fn metrics_for_database(
     text: &str,
     font: FontShape,
 ) -> Option<SvgTextRunMetrics> {
-    let base = matching_font_face(database, family, font.weight, font.italic)
-        .or_else(|| matching_font_face(database, "sans-serif", font.weight, font.italic))?;
+    let base = match matching_font_face(database, family, font.weight, font.italic) {
+        Some(base) => base,
+        None => matching_font_face(database, "sans-serif", font.weight, font.italic)?,
+    };
     metrics_for_resolved_font_runs(database, base, family, text, font)
 }
 
@@ -135,7 +137,11 @@ pub(super) fn include_svg_primary_strut(
 
 fn include_layout_ascent(current: &mut Option<f32>, candidate: Option<f32>) {
     if let Some(candidate) = candidate {
-        *current = Some(current.map_or(candidate, |current| current.max(candidate)));
+        let ascent = match *current {
+            Some(current) => current.max(candidate),
+            None => candidate,
+        };
+        *current = Some(ascent);
     }
 }
 
@@ -158,7 +164,8 @@ pub(in crate::markdown::svg_rasterize) fn svg_dom_layout_ascent(
 }
 
 fn translate_ink_bounds(bounds: Option<SvgInkBounds>, advance: f64) -> Option<SvgInkBounds> {
-    bounds.map(|[min_x, min_y, max_x, max_y]| [min_x + advance, min_y, max_x + advance, max_y])
+    let [min_x, min_y, max_x, max_y] = bounds?;
+    Some([min_x + advance, min_y, max_x + advance, max_y])
 }
 
 fn union_ink_bounds(

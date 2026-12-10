@@ -82,6 +82,20 @@ jobs:
                   if relative not in tracked or lines["covered"] == lines["count"]:
                       continue
                   segments = source["segments"]
+                  missing_functions = []
+                  for function in mapping["functions"]:
+                      source_ids = {
+                          index for index, filename in enumerate(function["filenames"])
+                          if Path(filename).resolve() == path
+                      }
+                      if not source_ids:
+                          continue
+                      spans = [
+                          region[:4] for region in function["regions"]
+                          if region[5] in source_ids and region[4] == 0 and region[7] == 0
+                      ]
+                      if spans:
+                          missing_functions.append({"symbol": function["name"], "zeroCountRegions": spans})
                   print(json.dumps({
                       "source": relative,
                       "lines": lines,
@@ -90,5 +104,6 @@ jobs:
                           for start, end in zip(segments, segments[1:])
                           if start[2] == 0 and start[3]
                       ],
+                      "instantiations": missing_functions,
                   }, separators=(",", ":")))
           PY
