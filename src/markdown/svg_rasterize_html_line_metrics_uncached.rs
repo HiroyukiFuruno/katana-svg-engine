@@ -120,3 +120,18 @@ fn record_face_source(database: &Database, id: ID, detail: &mut Option<LineMetri
         detail.record_face_source(&face.source);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Database, ID, measure_unique_line_metric_faces};
+
+    #[test]
+    fn uncached_line_metrics_require_every_resolved_face() {
+        let runs = vec![(ID::dummy(), String::from("A"))];
+
+        assert_eq!(
+            measure_unique_line_metric_faces(&Database::new(), runs, 16.0, &mut None),
+            None
+        );
+    }
+}

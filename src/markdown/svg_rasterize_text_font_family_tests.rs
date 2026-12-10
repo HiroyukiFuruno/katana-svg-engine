@@ -40,6 +40,14 @@ fn database_family_selection_resolves_the_platform_alias_and_compatible_face() {
 }
 
 #[test]
+fn css_generic_families_preserve_monospace_and_resolve_system_aliases() {
+    assert_eq!(super::fontdb_family("MONOSPACE"), Family::Monospace);
+    let system = super::fontdb_family("system-ui");
+    assert_eq!(super::fontdb_family("-apple-system"), system);
+    assert_eq!(super::fontdb_family("BlinkMacSystemFont"), system);
+}
+
+#[test]
 fn platform_override_can_select_or_reject_before_database_query() {
     let database = bundled_font_db();
     let selected = database.faces().next().map(|face| face.id);

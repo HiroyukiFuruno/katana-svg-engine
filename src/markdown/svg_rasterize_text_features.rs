@@ -52,3 +52,35 @@ pub(super) fn features_for_face(
         Some(explicit.into_iter().chain(synthetic).collect())
     })?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Database, TextSpacingTrim, features_for_face, harfrust_features};
+    use crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES;
+
+    #[test]
+    fn skips_blank_feature_items_and_keeps_valid_tags() {
+        assert_eq!(
+            harfrust_features(Some(" , 'kern' 0, , liga")),
+            harfrust_features(Some("'kern' 0, liga"))
+        );
+    }
+
+    #[test]
+    fn malformed_han_face_cannot_produce_synthetic_features() -> Result<(), String> {
+        let mut database = Database::new();
+        database.load_font_data(FONT_BYTES.to_vec());
+        let mut face = database
+            .faces()
+            .next()
+            .ok_or("fixture face missing")?
+            .clone();
+        face.index = u32::MAX;
+        let id = database.push_face_info(face);
+
+        assert!(
+            features_for_face(&database, id, "「漢」", None, TextSpacingTrim::Normal).is_none()
+        );
+        Ok(())
+    }
+}

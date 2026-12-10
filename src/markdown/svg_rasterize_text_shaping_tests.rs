@@ -2,7 +2,7 @@ use super::features::{features_for_face, harfrust_features};
 use super::font::{
     font_has_char, font_runs, fontdb_family, matching_fallback_face, matching_font_face,
 };
-use super::{FontShape, shaped_html_text_dx};
+use super::{FontShape, TextSpacingTrim, shaped_html_text_dx};
 use crate::markdown::svg_rasterize::SvgRasterizeOps;
 use crate::markdown::svg_rasterize::font::{bundled_font_db, html_font_db_for_text};
 use resvg::usvg;
@@ -219,6 +219,24 @@ fn shaped_dx_applies_palt_without_expanding_text_nodes() {
         dx.as_ref()
             .is_some_and(|dx| { dx.len() == "（JSC 案件）".chars().count() && dx[0] < 0.0 })
     );
+}
+
+#[test]
+fn shaped_dx_uses_following_context_only_for_the_final_font_run() {
+    let dx = super::shaped_html_text_dx_with_trim(
+        "（JSC 案件）",
+        "\"Noto Sans JP\", \"Noto Sans CJK JP\", \"Hiragino Sans\", \"Yu Gothic\", sans-serif",
+        48.0,
+        700,
+        false,
+        Some(r#""palt" 1"#),
+        TextSpacingTrim::NormalWithFollowing('）'),
+    );
+    assert!(dx.is_some());
+    let shape = FontShape::new(16.0, 400, false)
+        .with_trim(TextSpacingTrim::NormalWithFollowing('）'))
+        .without_following_context();
+    assert_eq!(shape.trim, TextSpacingTrim::Normal);
 }
 
 #[test]

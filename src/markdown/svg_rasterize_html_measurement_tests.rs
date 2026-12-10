@@ -28,6 +28,55 @@ fn html_text_paint_runs_use_the_owner_font_measurement_route() -> Result<(), Str
     Ok(())
 }
 
+#[test]
+fn html_measurement_public_routes_use_the_real_svg_owner() {
+    let style = HtmlFontStyle {
+        family: "Noto Sans",
+        size: 16.0,
+        weight: 400,
+        italic: false,
+        #[cfg(target_os = "macos")]
+        language: None,
+    };
+    let _ = SvgRasterizeOps::html_control_arial_family();
+    let _ = SvgRasterizeOps::localized_html_sans_serif("ja");
+    let _ = SvgRasterizeOps::localized_html_font_family("sans-serif", "Noto Sans");
+    let _ = SvgRasterizeOps::html_text_baseline_for_text(
+        "fixture日本語",
+        style.family,
+        style.size,
+        style.weight,
+        style.italic,
+        20.0,
+        false,
+    );
+    let _ = SvgRasterizeOps::html_line_metrics(
+        "fixture日本語",
+        style.family,
+        style.size,
+        style.weight,
+        style.italic,
+    );
+    let _ = SvgRasterizeOps::shape_html_paint_dx(
+        "fixture",
+        style,
+        None,
+        super::super::TextSpacingTrim::Normal,
+    );
+    let _ = SvgRasterizeOps::html_input_character_metrics(
+        style.family,
+        style.size,
+        style.weight,
+        style.italic,
+    );
+    let _ = SvgRasterizeOps::html_text_font_runs(
+        "fixture日本語",
+        style.family,
+        style.weight,
+        style.italic,
+    );
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn html_measurement_api_matches_the_fixed_real_font_contract() {

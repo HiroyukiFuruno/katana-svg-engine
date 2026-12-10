@@ -150,3 +150,14 @@ fn non_macos_svg_layout_ascent_keeps_existing_path() {
 
 #[path = "svg_rasterize_text_shaping_svg_metrics_fallback_tests.rs"]
 mod fallback_tests;
+
+#[test]
+fn empty_svg_text_has_zero_advance_and_no_ink() -> Result<(), &'static str> {
+    let metrics = super::shaped_svg_text_metrics("", "Noto Sans", 16.0, 400, false)
+        .ok_or("empty text must have valid metrics")?;
+
+    assert_eq!(metrics.advance, 0.0);
+    assert_eq!(metrics.ink_bounds, None);
+    assert_eq!(super::union_ink_bounds(None, None), None);
+    Ok(())
+}

@@ -54,6 +54,10 @@ jobs:
         with:
           tool: cargo-nextest@0.9.148
       - name: Run SVG and Bridge workspace coverage
+        id: coverage-report
         run: python3 node_modules/katana-render-validation/scripts/release/native_nextest_root_coverage.py --repo "$GITHUB_WORKSPACE" --owner svg
       - name: Validate workspace native coverage receipt
         run: python3 node_modules/katana-render-validation/scripts/release/native_coverage_result_cli.py --repo "$GITHUB_WORKSPACE" --owner svg local-validate --producer root
+      - name: Show uncovered Rust source lines
+        if: failure() && steps.coverage-report.outcome == 'success'
+        run: cargo llvm-cov report --workspace --profile krr-coverage --locked --show-missing-lines --ignore-filename-regex '^$'

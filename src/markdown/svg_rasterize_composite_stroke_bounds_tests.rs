@@ -58,6 +58,28 @@ fn html_path_adapter_matches_full_surface_reference_pixels() -> Result<(), Strin
     Ok(())
 }
 
+#[test]
+fn unsupported_html_path_falls_back_to_the_existing_resvg_route() -> Result<(), String> {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path d="M8 8H56V56H8Z" fill="none" stroke="#ffffff" stroke-width="8" stroke-linejoin="miter-clip"/><text x="2" y="62" font-size="10">fallback</text></svg>"##;
+    let (tree, mut actual) = parse_svg_pixmap_with_bundled_fonts(svg, WIDTH, HEIGHT)?;
+    let mut expected = tiny_skia::Pixmap::new(WIDTH, HEIGHT)
+        .ok_or_else(|| "failed to allocate fallback expected pixmap".to_string())?;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::identity(),
+        &mut expected.as_mut(),
+    );
+    SvgCompositeRenderer::render_with_text(
+        &tree,
+        tiny_skia::Transform::identity(),
+        &mut actual.as_mut(),
+        &AuthoredClipInfo::default(),
+        Some(&FallbackTextRasterizer),
+    )?;
+    assert_eq!(actual.data(), expected.data());
+    Ok(())
+}
+
 fn render_full_surface_paths(
     tree: &resvg::usvg::Tree,
     global_transform: tiny_skia::Transform,
