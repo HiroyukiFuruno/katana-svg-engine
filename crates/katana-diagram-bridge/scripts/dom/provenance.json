@@ -1,0 +1,141 @@
+{
+  "sourceCommit": "805d199265c015b515af11f3e5db640a59203d04",
+  "sourceInventory": "crates/katana-render-runtime/src/markdown/diagram_runtime/source/shared/dom_fragments.ts",
+  "fragments": [
+    {
+      "path": "browser_globals.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/browser_globals.js",
+      "sha256": "556c630bcf7be4d8ee899d1e4a2b40b54cd8e50a854179178de20749d7d2291a"
+    },
+    {
+      "path": "dom_node.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_node.js",
+      "sha256": "41afd61a38751872d6f34eeb7bb53f284fd00e18251aa80cfe625142468aeca8"
+    },
+    {
+      "path": "dom_style.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_style.js",
+      "sha256": "2f2d0eaf58c8ee5b344f528f77794f729732891d8f498e13060ee74eaca9241d"
+    },
+    {
+      "path": "dom_html.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_html.js",
+      "sha256": "1067412c212b639eb83f3898a0787729aa33b0dbf9e9307eca63914197ad252c"
+    },
+    {
+      "path": "dom_node_html.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_node_html.js",
+      "sha256": "5b80939eec8933e31e33c10e8c9c2e6ab6dc7e7890b23c491337e1617d69bb1d"
+    },
+    {
+      "path": "dom_canvas_context.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_canvas_context.js",
+      "sha256": "b948e994440bdc1277e27c6b5fcbd2797c060f1e98ef98b08cb7e4841946ba2a"
+    },
+    {
+      "path": "dom_selector.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_selector.js",
+      "sha256": "71eef21a6481fc1583538cf055d0666db8a9daa534986f7bb67f6d261bc7b40d"
+    },
+    {
+      "path": "dom_document.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_document.js",
+      "sha256": "f5522e469abfe1131b5fb70d04a26d1b2c263a85513bbe9ba37328c541038582"
+    },
+    {
+      "path": "dom_tree.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_tree.js",
+      "sha256": "8b576910ad5a9f94ee50342f15648521a0899de92376bba9c61492563fbbb124"
+    },
+    {
+      "path": "svg_transform_bounds.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/svg_transform_bounds.js",
+      "sha256": "ed769099ff409b27ac3277b10ef7a718fdc043b03cc7ecc6f074b26eda7b1ed0"
+    },
+    {
+      "path": "dom_layout.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_layout.js",
+      "sha256": "8808023b041559a3ed733baf807a4108776a67b21a6bef4b7b52b996673e1bf4"
+    },
+    {
+      "path": "dom_metrics.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_metrics.js",
+      "sha256": "1e00c8bf0d897012fd76895c5b371eee2bca320ede40e95be9a4a61bdc33b030"
+    },
+    {
+      "path": "dom_drawio_label_measure.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_drawio_label_measure.js",
+      "sha256": "9428340dea7f5942920d18d79c73e1c69827f772620a1a0e8b1259c9f743e02f"
+    },
+    {
+      "path": "dom_drawio_rich_label_measure.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_drawio_rich_label_measure.js",
+      "sha256": "894cb00807ed46e5dbd350fbe600e4e87bb86d8c8156214556c8e0d06536d878"
+    },
+    {
+      "path": "dom_layout_prototype.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_layout_prototype.js",
+      "sha256": "fceecdb614bce3e7d02d60ac2bf9979cd4fc35bbb1b3120d16e4ce9d79b0717f"
+    },
+    {
+      "path": "dom_css_style.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_css_style.js",
+      "sha256": "8c96705073f09326ddd8443a4f1832d0f499a738ecbf17840955fd9c3648ce76"
+    },
+    {
+      "path": "dom_computed_style.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_computed_style.js",
+      "sha256": "969631213c8162c863c9dcf5dd8884df4379e5ded95e3d152088fa518300ba9a"
+    },
+    {
+      "path": "svg_path_bezier_bounds.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/svg_path_bezier_bounds.js",
+      "sha256": "970788063f9e72250d11bf6244b8253893408ec322044a4fd8ff0b3d2b719fb6"
+    },
+    {
+      "path": "svg_path_bounds.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/svg_path_bounds.js",
+      "sha256": "07398a4c10b8333335845a5abc7e1bc7bc235f7dadffe27a6705c6586241b558"
+    },
+    {
+      "path": "dom_text_font_context.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_text_font_context.js",
+      "sha256": "a2dde15892ac20ca9e51a661fe736c25e8a6f8dc98535f2aea6a6fd2ebdcc626"
+    },
+    {
+      "path": "dom_text_fragment_layout.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_text_fragment_layout.js",
+      "sha256": "2fd7eff4e08381514409f2d5632a30e97fb72de6d0c73a44c0487cddf28c7cb1"
+    },
+    {
+      "path": "dom_text_run_lines.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_text_run_lines.js",
+      "sha256": "a87efa6050a09751aedc3e0e8eeb703dc11eda282b1f52b2c7f45a0ec20c1ceb"
+    },
+    {
+      "path": "dom_svg_path_native.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_svg_path_native.js",
+      "sha256": "2a439f5c73bf14f5fa16ecd20220d82aae541b85e6e0b194c43bde49faf47339"
+    },
+    {
+      "path": "dom_measure.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_measure.js",
+      "sha256": "d91a0f5a533b1f17ff472185f421583a78f7145347e7bd3c75ad001adc808b58"
+    },
+    {
+      "path": "dom_measure_text_lines.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_measure_text_lines.js",
+      "sha256": "36aff19875d56a1ee582a07286811e8a24f5a87164ffbe352140ae4282d2eadc"
+    },
+    {
+      "path": "dom_text_metrics.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_text_metrics.js",
+      "sha256": "771ded4e5ee2122cffa15516f5eaad6922200af39aead30ff0b75c3d61cedd1b"
+    },
+    {
+      "path": "dom_text_measure.js",
+      "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_text_measure.js",
+      "sha256": "8412743de9db066008f76895c0d755713acbad6bad3baf6ef8dd624afa15a7bc"
+    }
+  ]
+}

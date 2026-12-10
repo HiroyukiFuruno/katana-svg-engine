@@ -11,6 +11,7 @@ publish = ["crates-io"]
 exclude = ["tests/svg-engine-fixtures/upstream/resvg/tests/tests/**/*.png"]
 
 [workspace]
+members = ["crates/katana-diagram-bridge"]
 resolver = "2"
 
 # WHY: 要件書の検証で繰り返し通る字形処理だけを最適化し、デバッグビルドでも初回表示の期限を維持する。
