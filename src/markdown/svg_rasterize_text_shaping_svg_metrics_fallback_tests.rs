@@ -45,6 +45,23 @@ fn empty_database_does_not_return_resolved_svg_metrics() {
 }
 
 #[test]
+fn svg_metrics_distinguish_a_loaded_primary_face_from_an_empty_database() -> Result<(), String> {
+    let (database, base, font) = fixture()?;
+    let measured = metrics_for_database(&database, FAMILY, "A", font)
+        .ok_or("a registered primary glyph should produce metrics")?;
+    let primary = cache::cached_svg_run(&database, base, "A", font).ok_or("primary run missing")?;
+    assert!(measured.advance > 0.0);
+    assert_eq!(
+        (measured.advance, measured.ink_bounds),
+        (primary.advance, primary.ink_bounds)
+    );
+
+    let empty = Arc::new(Database::new());
+    assert!(metrics_for_database(&empty, FAMILY, "A", font).is_none());
+    Ok(())
+}
+
+#[test]
 fn unavailable_primary_face_does_not_return_partial_fallback_metrics() -> Result<(), String> {
     let (database, base, font) = fixture()?;
     let runs = resolved_font_runs(&database, ID::dummy(), FAMILY, "A", WEIGHT, false);

@@ -152,12 +152,19 @@ fn non_macos_svg_layout_ascent_keeps_existing_path() {
 mod fallback_tests;
 
 #[test]
-fn empty_svg_text_has_zero_advance_and_no_ink() -> Result<(), &'static str> {
-    let metrics = super::shaped_svg_text_metrics("", "Noto Sans", 16.0, 400, false)
-        .ok_or("empty text must have valid metrics")?;
-
-    assert_eq!(metrics.advance, 0.0);
-    assert_eq!(metrics.ink_bounds, None);
+fn shaped_svg_text_distinguishes_empty_zero_size_and_measurable_runs() -> Result<(), &'static str> {
+    for (text, size) in [("", 16.0), ("A", 0.0)] {
+        let metrics = super::shaped_svg_text_metrics(text, "Noto Sans", size, 400, false)
+            .ok_or("empty or zero-size text must have valid metrics")?;
+        assert_eq!(metrics.advance, 0.0);
+        assert_eq!(metrics.ink_bounds, None);
+    }
+    assert!(super::shaped_svg_text_metrics("A\0", "Noto Sans", 16.0, 400, false).is_none());
+    assert!(super::shaped_svg_text_metrics("A", "Noto Sans", f32::MAX, 400, false).is_none());
+    let measured = super::shaped_svg_text_metrics("A", "Noto Sans", 16.0, 400, false)
+        .ok_or("bundled font should give real SVG metrics")?;
+    assert!(measured.advance > 0.0);
+    assert!(measured.ink_bounds.is_some());
     assert_eq!(super::union_ink_bounds(None, None), None);
     Ok(())
 }
