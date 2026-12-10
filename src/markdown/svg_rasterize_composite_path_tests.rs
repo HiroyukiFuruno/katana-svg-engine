@@ -179,6 +179,36 @@ fn unsupported_styles_keep_the_existing_resvg_pixels() -> Result<(), String> {
 }
 
 #[test]
+fn path_style_adapter_preserves_transparent_and_rejects_partial_paints() -> Result<(), String> {
+    for attributes in [
+        r##"fill="#ff0000" fill-opacity="0" stroke="#0000ff" stroke-opacity="0""##,
+        r##"fill="#ff0000" fill-opacity="0.5" stroke="#0000ff" stroke-opacity="0.5""##,
+        r##"fill="#ff0000" stroke="#0000ff" stroke-linejoin="miter-clip""##,
+    ] {
+        let svg = svg_with_path(SQUARE_PATH, attributes);
+        let (tree, _) = parse(&svg)?;
+        let Some(usvg::Node::Path(path)) = tree.root().children().first() else {
+            return Err("path fixture missing".into());
+        };
+        let rendering = path.rendering_mode();
+        if attributes.contains("fill-opacity=\"0\"") {
+            assert!(
+                super::style::fill(path.fill(), rendering).is_some_and(|paint| paint.is_none())
+            );
+            assert!(
+                super::style::stroke(path.stroke(), rendering).is_some_and(|paint| paint.is_none())
+            );
+        } else if attributes.contains("fill-opacity=\"0.5\"") {
+            assert!(super::style::fill(path.fill(), rendering).is_none());
+            assert!(super::style::stroke(path.stroke(), rendering).is_none());
+        } else {
+            assert!(super::style::stroke(path.stroke(), rendering).is_none());
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn paths_without_html_rasterizer_keep_the_existing_resvg_route() -> Result<(), String> {
     let svg = svg_with_path(SQUARE_PATH, "fill=\"#ff0000\" fill-opacity=\"0.5\"");
     let (tree, mut expected) = parse(&svg)?;

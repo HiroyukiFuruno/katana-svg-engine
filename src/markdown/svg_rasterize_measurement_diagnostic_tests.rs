@@ -68,6 +68,16 @@ fn disabled_scope_does_not_start_clock_or_record() {
 }
 
 #[test]
+fn public_diagnostic_scope_preserves_enabled_and_disabled_states() {
+    let mut enabled = SvgRasterizeOps::begin_html_measurement_diagnostic(true);
+    assert!(line_start().is_some());
+    assert_eq!(enabled.finish().line_calls, 0);
+    let mut disabled = SvgRasterizeOps::begin_html_measurement_diagnostic(false);
+    assert!(line_start().is_none());
+    assert_eq!(disabled.finish(), Stats::default());
+}
+
+#[test]
 fn line_detail_drop_records_faces_and_closes_early_return_phase() {
     let mut scope = enter(true);
     let early_return = || {

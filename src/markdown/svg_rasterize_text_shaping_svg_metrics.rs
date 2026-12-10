@@ -139,20 +139,22 @@ fn include_layout_ascent(current: &mut Option<f32>, candidate: Option<f32>) {
     }
 }
 
+#[cfg(target_os = "macos")]
 pub(in crate::markdown::svg_rasterize) fn svg_dom_layout_ascent(
     face: Option<&resvg::usvg::fontdb::FaceInfo>,
     ascent: f32,
     descent: f32,
 ) -> Option<f32> {
-    #[cfg(target_os = "macos")]
-    {
-        Some(macos_svg_dom_layout_ascent(face, ascent, descent))
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (face, ascent, descent);
-        None
-    }
+    Some(macos_svg_dom_layout_ascent(face, ascent, descent))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(in crate::markdown::svg_rasterize) fn svg_dom_layout_ascent(
+    _face: Option<&resvg::usvg::fontdb::FaceInfo>,
+    _ascent: f32,
+    _descent: f32,
+) -> Option<f32> {
+    None
 }
 
 fn translate_ink_bounds(bounds: Option<SvgInkBounds>, advance: f64) -> Option<SvgInkBounds> {

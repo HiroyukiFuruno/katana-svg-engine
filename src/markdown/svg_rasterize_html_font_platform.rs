@@ -223,4 +223,31 @@ mod tests {
         let expected = "Arial";
         assert_eq!(font_platform().html_sans_serif_family(), expected);
     }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_platform_discovers_real_cjk_fontconfig_paths() {
+        let paths = font_platform().installed_paths(&BTreeSet::from(["Noto Sans CJK JP"]));
+        assert!(
+            !paths.is_empty(),
+            "the Linux fontconfig fixture must be installed"
+        );
+        assert!(paths.iter().all(|path| path.is_file()));
+    }
+
+    #[test]
+    fn localized_sans_serif_replaces_generic_names_without_platform_aliases() {
+        assert_eq!(
+            super::localized_font_family("Arial, sans-serif", "Noto Sans JP"),
+            Some("Arial, Noto Sans JP".to_owned())
+        );
+        assert_eq!(
+            super::localized_font_family(
+                "-apple-system, BlinkMacSystemFont, sans-serif",
+                "Noto Sans JP"
+            ),
+            Some("Noto Sans JP".to_owned())
+        );
+        assert_eq!(super::localized_font_family("Arial", "Noto Sans JP"), None);
+    }
 }

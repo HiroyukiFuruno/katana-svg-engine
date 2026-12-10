@@ -27,6 +27,33 @@ mod raster_target_tests;
 const RGBA_CHANNELS: usize = 4;
 
 #[test]
+fn svg_resources_resolve_relative_to_the_configured_directory() {
+    let relative = std::path::Path::new("assets/example.png");
+    assert_eq!(usvg::Options::default().get_abs_path(relative), relative);
+    let directory = std::path::PathBuf::from("my-document");
+    let options = usvg::Options {
+        resources_dir: Some(directory.clone()),
+        ..usvg::Options::default()
+    };
+    assert_eq!(options.get_abs_path(relative), directory.join(relative));
+}
+
+#[test]
+fn svg_text_layer_bounds_match_the_authored_text_bounds() -> Result<(), String> {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="96" height="32"><text id="label" x="4" y="24" font-family="Noto Sans" font-size="20">KRR</text></svg>"#;
+    let options = rasterizer_options_with_font_db(bundled_font_db());
+    let tree = usvg::Tree::from_str(svg, &options).map_err(|error| error.to_string())?;
+    let node = tree.node_by_id("label").ok_or("SVG text is missing")?;
+    assert!(matches!(node, usvg::Node::Text(_)));
+    assert_eq!(
+        node.abs_layer_bounding_box(),
+        node.abs_bounding_box().to_non_zero_rect()
+    );
+    assert!(node.abs_layer_bounding_box().is_some());
+    Ok(())
+}
+
+#[test]
 fn rasterize_svg_returns_pixels_for_simple_svg() {
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#fff"/></svg>"##;
     let image = SvgRasterizeOps::rasterize_svg(svg, 1.0);

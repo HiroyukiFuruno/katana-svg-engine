@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use super::super::{Options, Tree};
 use super::{
-    BlendMode, FillRule, Group, ImageRendering, LineCap, LineJoin, MaskType, Node, NonEmptyString,
+    BlendMode, Color, FillRule, Group, ImageRendering, LineCap, LineJoin, MaskType, Node, NonEmptyString,
     NonZeroF32, Paint, PaintOrder, Rect, ShapeRendering, SpreadMethod, StrokeMiterlimit, Text,
     TextRendering, Transform, Units, Visibility, WritingMode,
 };
@@ -192,6 +192,33 @@ fn paint_equality_uses_shared_gradient_and_pattern_identity() -> Result<(), Stri
     assert_eq!(pattern_paint, cloned_pattern);
     assert_ne!(gradient_paint, distinct_gradient);
     assert_ne!(gradient_paint, pattern_paint);
+    Ok(())
+}
+
+#[test]
+fn solid_svg_paint_equality_uses_the_color_components() {
+    let red = Paint::Color(Color::new_rgb(255, 0, 0));
+    let same_red = Paint::Color(Color::new_rgb(255, 0, 0));
+    let blue = Paint::Color(Color::new_rgb(0, 0, 255));
+
+    assert_eq!(red, same_red);
+    assert_ne!(red, blue);
+}
+
+#[test]
+fn svg_image_layer_bounds_match_transformed_image_bounds() -> Result<(), String> {
+    let tree = parse_model_svg(NODE_TREE_SVG)?;
+    let Some(Node::Group(image_group)) = tree.node_by_id("raster") else {
+        return Err("fixture image group missing".to_owned());
+    };
+    let image = image_group.children().first().ok_or("fixture image missing")?;
+    assert!(matches!(image, Node::Image(_)));
+    let bounds = image.abs_layer_bounding_box().ok_or("image layer bounds missing")?;
+
+    assert_eq!(bounds.x(), NODE_TRANSLATION.0);
+    assert_eq!(bounds.y(), NODE_TRANSLATION.1);
+    assert_eq!(bounds.width(), 1.0);
+    assert_eq!(bounds.height(), 1.0);
     Ok(())
 }
 

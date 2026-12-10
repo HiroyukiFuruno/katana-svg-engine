@@ -67,3 +67,7 @@ fn select_styled(
     }
     Ok(selected)
 }
+
+#[cfg(test)]
+#[path = "svg_rasterize_text_usvg_cmap_selector_styled_tests.rs"]
+mod tests;

@@ -43,6 +43,37 @@ fn svg_text_preserves_numeric_light_font_weight() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn styled_svg_fallback_resolves_a_file_without_a_validated_cache_scope() -> Result<(), String> {
+    let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let path = directory.path().join("japanese.ttf");
+    std::fs::write(&path, FIRST_JAPANESE_FONT).map_err(|error| error.to_string())?;
+    let mut database = Database::new();
+    database.load_font_data(FONT_BYTES.to_vec());
+    let primary = database.faces().next().ok_or("primary face missing")?.id;
+    database
+        .load_font_file(path)
+        .map_err(|error| error.to_string())?;
+    let fallback = database.faces().last().ok_or("fallback face missing")?.id;
+    assert_ne!(primary, fallback);
+    let mut database = Arc::new(database);
+    let font = usvg::Font {
+        families: vec![usvg::FontFamily::Named(String::from("Noto Sans"))],
+        style: usvg::FontStyle::Normal,
+        stretch: usvg::FontStretch::Normal,
+        weight: 400,
+        variations: Vec::new(),
+    };
+
+    let select = super::styled::html_styled_selector();
+    assert_eq!(select(&font, 'あ', &[], &mut database), None);
+    assert_eq!(
+        select(&font, 'あ', &[primary], &mut database),
+        Some(fallback)
+    );
+    Ok(())
+}
+
 fn registered_fonts(stretch: Stretch) -> Result<(Database, ID, ID, ID), String> {
     let mut database = Database::new();
     database.load_font_data(FONT_BYTES.to_vec());

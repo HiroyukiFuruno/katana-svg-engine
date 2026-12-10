@@ -1,6 +1,11 @@
 use super::fallback::test_support::{
     B_CMAP_LENGTH, SFNT_CHECKSUM_WORD_BYTES, b_cmap, sfnt_checksum,
 };
+use std::io::Write;
+
+#[cfg(test)]
+#[path = "svg_rasterize_text_cmap_test_support_tests.rs"]
+mod tests;
 
 const SFNT_TABLE_CHECKSUM_OFFSET: usize = 4;
 const SFNT_TABLE_LENGTH_OFFSET: usize = 12;
@@ -23,7 +28,7 @@ pub(super) fn assert_cmap_rewrite_rejects_an_invalid_sfnt_signature(
 
 pub(super) fn font_with_only_b_cmap(
     font: &[u8],
-    cmap_directory: impl FnOnce(&[u8]) -> CmapDirectory,
+    cmap_directory: fn(&[u8]) -> CmapDirectory,
 ) -> Result<Vec<u8>, String> {
     let (record, offset, head) = cmap_directory(font)?;
     let glyph = rustybuzz::ttf_parser::Face::parse(font, 0)
@@ -60,9 +65,10 @@ pub(super) fn rewrite_with_same_modified_time(
     bytes: &[u8],
 ) -> std::io::Result<()> {
     let modified = std::fs::metadata(path)?.modified()?;
-    std::fs::write(path, bytes)?;
-    std::fs::OpenOptions::new()
+    let mut file = std::fs::OpenOptions::new()
         .write(true)
-        .open(path)?
-        .set_times(std::fs::FileTimes::new().set_modified(modified))
+        .truncate(true)
+        .open(path)?;
+    file.write_all(bytes)?;
+    file.set_times(std::fs::FileTimes::new().set_modified(modified))
 }

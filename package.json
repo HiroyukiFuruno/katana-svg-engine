@@ -1,8 +1,24 @@
 {
-  "name": "katana-svg-engine-validation",
+  "name": "katana-diagram-bridge-scripts",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "devDependencies": {
-    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#20fe608c5d585b31420aac7334e8d4f9855c3555"
+  "exports": {
+    "./dom/*.js": "./crates/katana-diagram-bridge/scripts/dom/*.js",
+    "./bundle/*": "./crates/katana-diagram-bridge/scripts/bundle/*.ts"
+  },
+  "dependencies": {
+    "@rollup/plugin-commonjs": "29.1.0",
+    "@rollup/plugin-node-resolve": "16.0.3",
+    "@rollup/plugin-swc": "0.4.1",
+    "@swc/core": "1.16.30",
+    "acorn": "8.19.0",
+    "css-tree": "3.2.1",
+    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#20fe608c5d585b31420aac7334e8d4f9855c3555",
+    "magic-string": "1.4.5",
+    "rollup": "4.70.0",
+    "source-map-js": "1.3.0",
+    "terser": "5.51.4",
+    "zod": "4.6.7"
   }
 }

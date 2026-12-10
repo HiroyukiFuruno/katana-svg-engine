@@ -127,6 +127,17 @@ fn exact_generated_text_markup_is_registered() -> Result<(), String> {
 }
 
 #[test]
+fn provenance_keeps_non_text_and_malformed_markup_unchanged() {
+    let mut provenance = GeneratedHtmlTextProvenance::default();
+    assert_eq!(provenance.record("<path/>".to_string()), "<path/>");
+    assert_eq!(provenance.record("<text".to_string()), "<text");
+    assert_eq!(
+        provenance.record("<text id=\"existing\">Label</text>".to_string()),
+        "<text id=\"existing\">Label</text>"
+    );
+}
+
+#[test]
 fn changed_markup_or_moved_id_is_not_registered() -> Result<(), String> {
     let mut provenance = GeneratedHtmlTextProvenance::default();
     let markup = recorded_markup(&mut provenance);

@@ -79,6 +79,45 @@ fn fontconfig_matched_family(pattern: &str) -> Option<String> {
 }
 
 #[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::super::PlatformFontStrategy;
+    use super::{FontconfigFonts, fontconfig_matched_family};
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn fontconfig_matches_a_real_system_family() {
+        let family = fontconfig_matched_family("sans-serif").expect("fontconfig sans-serif");
+        assert!(!family.trim().is_empty());
+        assert_eq!(FontconfigFonts.control_arial_family(), "Arial, sans-serif");
+        assert_eq!(
+            FontconfigFonts.compatible_named_family("Arial"),
+            Some("Liberation Sans")
+        );
+        assert_eq!(
+            FontconfigFonts.compatible_named_family("Helvetica"),
+            fontconfig_matched_family("Helvetica").as_deref()
+        );
+        assert_eq!(
+            FontconfigFonts.localized_sans_serif("ja-JP"),
+            Some("Noto Sans JP, Noto Sans CJK JP, sans-serif")
+        );
+        assert_eq!(FontconfigFonts.localized_sans_serif("en-US"), None);
+        assert!(FontconfigFonts.installed_system_ui_family().is_some());
+        assert!(FontconfigFonts.cjk_fallback_family().is_some());
+    }
+
+    #[test]
+    fn fontconfig_lists_the_real_linux_cjk_font() {
+        let paths = FontconfigFonts.installed_paths(&BTreeSet::from(["Noto Sans CJK JP"]));
+        assert!(
+            !paths.is_empty(),
+            "the Linux fontconfig fixture must be installed"
+        );
+        assert!(paths.iter().all(|path| path.is_file()));
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
 #[test]
 fn linux_html_layout_uses_freetype_fractional_font_sizes() {
     let fonts = FontconfigFonts;

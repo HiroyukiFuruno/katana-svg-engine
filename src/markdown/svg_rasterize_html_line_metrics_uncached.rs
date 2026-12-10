@@ -120,3 +120,35 @@ fn record_face_source(database: &Database, id: ID, detail: &mut Option<LineMetri
         detail.record_face_source(&face.source);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Database, ID, measure_unique_line_metric_faces};
+    use crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES;
+
+    #[test]
+    fn uncached_line_metrics_require_every_resolved_face() {
+        let runs = vec![(ID::dummy(), String::from("A"))];
+
+        assert_eq!(
+            measure_unique_line_metric_faces(&Database::new(), runs, 16.0, &mut None),
+            None
+        );
+    }
+
+    #[test]
+    fn repeated_faces_in_split_runs_are_measured_once() -> Result<(), String> {
+        let mut database = Database::new();
+        database.load_font_data(FONT_BYTES.to_vec());
+        let id = database.faces().next().ok_or("fixture face missing")?.id;
+        let expected = super::super::observed_line_metrics_for_face(&database, id, 16.0, false)
+            .ok_or("fixture face metrics missing")?;
+        let runs = vec![(id, String::from("A")), (id, String::from("V"))];
+
+        assert_eq!(
+            measure_unique_line_metric_faces(&database, runs, 16.0, &mut None),
+            Some(expected)
+        );
+        Ok(())
+    }
+}
