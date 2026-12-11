@@ -1,4 +1,4 @@
-use super::super::super::font::font_source_generation_uncached;
+use super::super::super::font::{FontSourceGeneration, font_source_generation_uncached};
 use super::entry::{CacheKey, FontHandle};
 use fontique::{SourceCache, SourceId, SourceInfo, SourceKind};
 use harfrust::font::Font;
@@ -20,19 +20,31 @@ pub(super) fn try_load(
     path: &Path,
     face_index: u32,
     key: CacheKey,
-    generation: super::super::super::font::FontSourceGeneration,
+    generation: FontSourceGeneration,
     length: u64,
 ) -> Result<Option<FontHandle>, String> {
     if !eligible_source(database, face_id, path, face_index, length)? {
         return Ok(None);
     }
+    map_checked_font(database, face_id, path, face_index, key, generation, length).map(Some)
+}
+
+pub(super) fn map_checked_font(
+    database: &Database,
+    face_id: ID,
+    path: &Path,
+    face_index: u32,
+    key: CacheKey,
+    generation: FontSourceGeneration,
+    length: u64,
+) -> Result<FontHandle, String> {
     super::admit_source_budget(length as usize);
     let bytes = map_immutable_font_data(path, length)?;
     let font = Font::new(bytes, face_index).ok_or("immutable font mapping invalid")?;
     if font_source_generation_uncached(database, face_id) != generation {
         return Err("immutable font generation changed".to_owned());
     }
-    Ok(Some(mapped_handle(font, key, length)))
+    Ok(mapped_handle(font, key, length))
 }
 
 pub(in crate::markdown::svg_rasterize) fn map_immutable_font_data(

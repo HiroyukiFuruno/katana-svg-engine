@@ -16,6 +16,8 @@ mod load;
 use entry::CacheKey;
 pub(super) use entry::FontHandle;
 pub(super) use load::commit_file_font;
+#[cfg(target_os = "macos")]
+pub(super) use load::layout_file_font;
 
 const MAX_SOURCE_BYTES: usize = 64 * 1024 * 1024;
 

@@ -85,6 +85,42 @@ pub(super) fn file_font(
     loaded
 }
 
+#[cfg(target_os = "macos")]
+pub(in super::super) fn layout_file_font(
+    database: &Database,
+    face_id: resvg::usvg::fontdb::ID,
+    path: &Path,
+    face_index: u32,
+) -> Result<Option<FontHandle>, String> {
+    let generation = font_source_generation(database, face_id);
+    let key = CacheKey::File {
+        path: path.to_path_buf(),
+        generation: generation.clone(),
+        face_index,
+    };
+    if let Some(font) = cached_file_font(database, face_id, &key, &generation) {
+        /* WHY: 同じ世代のメモリマップだけを再利用し、未確認ファイルは従来の字形処理へ渡す。 */
+        return Ok(font.poisoned.is_none().then_some(font));
+    }
+    let Ok(metadata) = path.metadata() else {
+        return Ok(None);
+    };
+    let length = metadata.len();
+    if !super::immutable_mapping::eligible_source(database, face_id, path, face_index, length)
+        .unwrap_or(false)
+    {
+        return Ok(None);
+    }
+    #[cfg(any(test, feature = "test-support"))]
+    crate::markdown::svg_rasterize::font::observation::count(
+        crate::markdown::svg_rasterize::font::observation::Metric::MetricsLoad,
+    );
+    super::immutable_mapping::map_checked_font(
+        database, face_id, path, face_index, key, generation, length,
+    )
+    .map(Some)
+}
+
 fn load_file_font_from_path(
     database: &Database,
     face_id: resvg::usvg::fontdb::ID,
