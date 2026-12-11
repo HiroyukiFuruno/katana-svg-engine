@@ -1,6 +1,8 @@
 use objc2_core_foundation::CFRetained;
 use objc2_core_text::CTFont;
-use resvg::usvg::FontVariation;
+use resvg::usvg::{FontVariation, GlyphId, fontdb};
+
+use super::{ALIAS_PREFIX, REGISTRY, same_source};
 
 #[path = "svg_rasterize_native_html_face_outline.rs"]
 mod coretext;
@@ -50,6 +52,29 @@ pub(in crate::markdown::svg_rasterize) fn same_variations(
     left.iter()
         .map(coordinates)
         .eq(right.iter().map(coordinates))
+}
+
+pub(in crate::markdown::svg_rasterize) fn glyph_outline(
+    database: &fontdb::Database,
+    id: fontdb::ID,
+    glyph: GlyphId,
+    variations: &[FontVariation],
+) -> Option<tiny_skia_path::Path> {
+    let face = database.face(id)?;
+    let (family, _) = face.families.first()?;
+    if !family.starts_with(ALIAS_PREFIX) {
+        return None;
+    }
+    REGISTRY.with(|registry| {
+        let registry = registry.borrow();
+        let entry = registry
+            .as_ref()?
+            .iter()
+            .find(|entry| entry.alias == *family && same_source(&entry.face, face))?;
+        entry
+            .outlines
+            .path(u16::try_from(glyph.0).ok()?, variations)
+    })
 }
 
 #[cfg(test)]

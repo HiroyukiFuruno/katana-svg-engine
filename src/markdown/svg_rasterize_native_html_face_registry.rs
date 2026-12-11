@@ -1,14 +1,21 @@
-use resvg::usvg::{self, FontVariation, GlyphId, fontdb};
+use objc2_core_foundation::CFRetained;
+use objc2_core_text::CTFont;
+use resvg::usvg::{self, fontdb};
 use std::{cell::RefCell, sync::Arc};
+
+#[path = "svg_rasterize_native_html_face_identity.rs"]
+mod identity;
+#[cfg(test)]
+use identity::source_path;
+use identity::{canonical_system_face, same_source};
 
 #[path = "svg_rasterize_native_html_face_outline_registry.rs"]
 mod outlines;
 use outlines::OutlineInstances;
-pub(super) use outlines::{OutlineInstance, same_variations};
+pub(super) use outlines::{OutlineInstance, glyph_outline, same_variations};
 
 const ALIAS_PREFIX: &str = "__krr_native_html_face_";
 const MAX_FACES: usize = 16;
-const SYSTEM_ROOTS: [&str; 2] = ["/System/Library/", "/Library/Apple/System/Library/"];
 
 #[path = "svg_rasterize_native_html_face_portable.rs"]
 mod portable;
@@ -29,6 +36,7 @@ struct RegisteredFace {
     alias: String,
     face: fontdb::FaceInfo,
     outlines: OutlineInstances,
+    static_font: Option<CFRetained<CTFont>>,
 }
 
 thread_local! {
@@ -58,6 +66,14 @@ pub(super) fn register(
     face: &fontdb::FaceInfo,
     outline: Option<OutlineInstance>,
 ) -> Option<String> {
+    register_selected(face, outline, None)
+}
+
+pub(super) fn register_selected(
+    face: &fontdb::FaceInfo,
+    outline: Option<OutlineInstance>,
+    static_font: Option<CFRetained<CTFont>>,
+) -> Option<String> {
     canonical_system_face(face)?;
     REGISTRY.with(|registry| {
         let mut registry = registry.borrow_mut();
@@ -66,7 +82,21 @@ pub(super) fn register(
         if let Some(outline) = outline {
             entry.outlines.insert(outline)?;
         }
+        if entry.static_font.is_none() {
+            entry.static_font = static_font;
+        }
         Some(entry.alias.clone())
+    })
+}
+
+pub(super) fn selected_static_font(face: &fontdb::FaceInfo) -> Option<CFRetained<CTFont>> {
+    REGISTRY.with(|registry| {
+        let registry = registry.borrow();
+        let entry = registry
+            .as_ref()?
+            .iter()
+            .find(|entry| same_source(&entry.face, face))?;
+        entry.static_font.clone()
     })
 }
 
@@ -88,6 +118,7 @@ fn registered_face<'a>(
         alias,
         face: face.clone(),
         outlines: OutlineInstances::default(),
+        static_font: None,
     });
     faces.last_mut()
 }
@@ -146,51 +177,6 @@ pub(in crate::markdown::svg_rasterize) fn select_alias(
         return Some(first.filter(|_| matches.next().is_none()));
     }
     None
-}
-
-fn canonical_system_face(face: &fontdb::FaceInfo) -> Option<()> {
-    let path = match &face.source {
-        fontdb::Source::File(path) | fontdb::Source::SharedFile(path, _) => path,
-        fontdb::Source::Binary(_) => return None,
-    };
-    let canonical = std::fs::canonicalize(path).ok()?;
-    (canonical == *path && SYSTEM_ROOTS.iter().any(|root| path.starts_with(root))).then_some(())
-}
-
-fn same_source(left: &fontdb::FaceInfo, right: &fontdb::FaceInfo) -> bool {
-    left.index == right.index
-        && left.post_script_name == right.post_script_name
-        && source_path(left) == source_path(right)
-}
-
-pub(super) fn glyph_outline(
-    database: &fontdb::Database,
-    id: fontdb::ID,
-    glyph: GlyphId,
-    variations: &[FontVariation],
-) -> Option<tiny_skia_path::Path> {
-    let face = database.face(id)?;
-    let (family, _) = face.families.first()?;
-    if !family.starts_with(ALIAS_PREFIX) {
-        return None;
-    }
-    REGISTRY.with(|registry| {
-        let registry = registry.borrow();
-        let entry = registry
-            .as_ref()?
-            .iter()
-            .find(|entry| entry.alias == *family && same_source(&entry.face, face))?;
-        entry
-            .outlines
-            .path(u16::try_from(glyph.0).ok()?, variations)
-    })
-}
-
-fn source_path(face: &fontdb::FaceInfo) -> Option<&std::path::Path> {
-    match &face.source {
-        fontdb::Source::File(path) | fontdb::Source::SharedFile(path, _) => Some(path),
-        fontdb::Source::Binary(_) => None,
-    }
 }
 
 #[cfg(test)]

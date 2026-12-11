@@ -1,7 +1,8 @@
 use crate::markdown::svg_rasterize::coretext_descriptor::{descriptor_name, descriptor_path};
 use objc2_core_foundation::{CFArray, CFRetained, CFURL};
 use objc2_core_text::{
-    CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL, CTFontUIFontType,
+    CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL, CTFontSymbolicTraits,
+    CTFontUIFontType,
 };
 use rustybuzz::ttf_parser::{self, Face, Tag};
 use skia_safe::Typeface;
@@ -32,6 +33,16 @@ pub(in crate::markdown::svg_rasterize::html_glyph) fn selected_typeface(
     name: &str,
     bytes: &[u8],
 ) -> Option<Typeface> {
+    reuse_selected_typeface(path, index, name, bytes, None)
+}
+
+pub(in crate::markdown::svg_rasterize::html_glyph) fn reuse_selected_typeface(
+    path: &Path,
+    index: u32,
+    name: &str,
+    bytes: &[u8],
+    selected: Option<&CTFont>,
+) -> Option<Typeface> {
     let face = Face::parse(bytes, index).ok()?;
     if face.raw_face().table(Tag::from_bytes(b"fvar")).is_some() {
         return None;
@@ -40,8 +51,24 @@ pub(in crate::markdown::svg_rasterize::html_glyph) fn selected_typeface(
     if !unique_name_table(bytes, index, name_table)? {
         return None;
     }
+    /* WHY: 選択段階で得た静的書体を、再度URLで開く場合と同じ実体検査で再利用する。 */
+    if let Some(selected) = selected
+        && is_untransformed_static_font(selected, &face)
+        && let Some(typeface) = verified_skia_typeface(selected, path, name, name_table, &face)
+    {
+        return Some(typeface);
+    }
     let font = font_from_url(path, name)?;
     verified_skia_typeface(&font, path, name, name_table, &face)
+}
+
+fn is_untransformed_static_font(font: &CTFont, face: &Face<'_>) -> bool {
+    /* SAFETY: CoreTextが返した有効な参照の変換と公開style属性を確認する。 */
+    let (m, traits) = unsafe { (font.matrix(), font.symbolic_traits()) };
+    [m.a, m.b, m.c, m.d, m.tx, m.ty] == [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+        && !traits.contains(CTFontSymbolicTraits::VerticalTrait)
+        && traits.contains(CTFontSymbolicTraits::ItalicTrait) == face.is_italic()
+        && traits.contains(CTFontSymbolicTraits::BoldTrait) == face.is_bold()
 }
 
 pub(in crate::markdown::svg_rasterize::html_glyph) fn system_variable_typeface(
@@ -128,12 +155,36 @@ fn matches_physical_font(font: &CTFont, path: &Path, name: &str) -> Option<bool>
 
 #[cfg(test)]
 mod tests {
-    use super::unique_descriptor;
+    use super::{Face, Path, font_from_url, is_untransformed_static_font, unique_descriptor};
+    use objc2_core_foundation::CGAffineTransform;
 
     #[test]
     fn descriptor_selection_rejects_absent_and_ambiguous_matches() {
         assert_eq!(unique_descriptor([].into_iter()), None::<u8>);
         assert_eq!(unique_descriptor([7].into_iter()), Some(7));
         assert_eq!(unique_descriptor([7, 8].into_iter()), None);
+    }
+
+    #[test]
+    fn retained_static_font_rejects_a_synthetic_transform() -> Result<(), String> {
+        let path = Path::new("/System/Library/Fonts/Times.ttc");
+        let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+        let face = Face::parse(&bytes, 0).map_err(|error| error.to_string())?;
+        let font = font_from_url(path, "Times-Roman").ok_or("Times-Roman unavailable")?;
+        assert!(is_untransformed_static_font(&font, &face));
+        let synthetic = CGAffineTransform {
+            a: 1.0,
+            b: 0.0,
+            c: 0.25,
+            d: 1.0,
+            tx: 0.0,
+            ty: 0.0,
+        };
+        /* SAFETY: 有効なCoreText参照と変換を渡し、追加の属性は指定しない。 */
+        let transformed = unsafe {
+            font.copy_with_attributes(super::TYPEFACE_SIZE, std::ptr::from_ref(&synthetic), None)
+        };
+        assert!(!is_untransformed_static_font(&transformed, &face));
+        Ok(())
     }
 }
