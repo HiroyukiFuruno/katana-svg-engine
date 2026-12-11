@@ -31,11 +31,13 @@ pub(super) fn offsets(file: &File) -> Option<Vec<u64>> {
     let mut data = [0; MAX_COLLECTION_FACES * SFNT_TAG_BYTES];
     file.read_exact_at(&mut data[..count * SFNT_TAG_BYTES], TTC_OFFSETS_START)
         .ok()?;
-    data[..count * SFNT_TAG_BYTES]
-        .chunks_exact(SFNT_TAG_BYTES)
-        .map(be_u32)
-        .map(|value| value.map(u64::from))
-        .collect()
+    let (entries, _) = data[..count * SFNT_TAG_BYTES].as_chunks::<SFNT_TAG_BYTES>();
+    Some(
+        entries
+            .iter()
+            .map(|entry| u64::from(u32::from_be_bytes(*entry)))
+            .collect(),
+    )
 }
 
 pub(super) fn tables(file: &File, offset: u64, length: u64) -> Option<(Span, Span, bool)> {
@@ -62,10 +64,14 @@ pub(super) fn tables(file: &File, offset: u64, length: u64) -> Option<(Span, Spa
 }
 
 fn table_spans(directory: &[u8], length: u64) -> Option<(Span, Span, bool)> {
+    let (records, remainder) = directory.as_chunks::<SFNT_RECORD_BYTES>();
+    if !remainder.is_empty() {
+        return None;
+    }
     let mut name = None;
     let mut cmap = None;
     let mut variable = false;
-    for record in directory.chunks_exact(SFNT_RECORD_BYTES) {
+    for record in records {
         let output = match &record[..SFNT_TAG_BYTES] {
             b"name" => &mut name,
             b"cmap" => &mut cmap,

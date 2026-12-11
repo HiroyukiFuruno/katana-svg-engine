@@ -1,6 +1,6 @@
 [package]
 name = "katana-svg-engine"
-version = "0.4.32"
+version = "0.4.33"
 edition = "2024"
 rust-version = "1.96.0"
 license = "MIT OR Apache-2.0"
