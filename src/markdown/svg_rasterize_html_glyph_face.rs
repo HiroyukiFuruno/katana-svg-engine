@@ -11,10 +11,7 @@ use skia_safe::Data;
 
 use std::{path::Path, sync::Arc};
 
-enum FontBytes {
-    Snapshot(Arc<FontSnapshot>),
-    Mapped(MappedFontBytes),
-}
+struct FontBytes(Arc<FontSnapshot>);
 
 #[cfg(test)]
 mod tests {
@@ -74,10 +71,7 @@ mod tests {
 
 impl AsRef<[u8]> for FontBytes {
     fn as_ref(&self) -> &[u8] {
-        match self {
-            Self::Snapshot(snapshot) => snapshot.as_ref().as_ref(),
-            Self::Mapped(bytes) => bytes.as_ref().as_ref(),
-        }
+        self.0.as_ref().as_ref()
     }
 }
 
@@ -122,10 +116,13 @@ impl HtmlGlyphRasterizer<'_> {
         path: &Path,
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
-        if let Some((stamp, bytes)) = self.registered_immutable_mapping(id, path, index) {
-            return self.registered_file_face(id, path, index, stamp, bytes);
+        let registered = self.registered_immutable_mapping(id, path, index);
+        if let Some((stamp, bytes)) = &registered
+            && let Some(typeface) = self.registered_file_face(id, path, index, stamp.clone(), bytes)
+        {
+            return Ok(Some(typeface));
         }
-        let snapshot = self.face_snapshot(id, path)?;
+        let snapshot = self.face_snapshot(id, path, registered.is_some())?;
         self.cached_file_face(id, path, index, snapshot)
     }
 
@@ -159,12 +156,8 @@ impl HtmlGlyphRasterizer<'_> {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
-        self.cached_backend_face(
-            physical_cache::PhysicalFontSource::Snapshot(digest),
-            index,
-            || (data.clone(), None),
-        )
-        .map(|face| face.map(CachedTypeface::Skia))
+        self.cached_backend_face(digest, index, || (data.clone(), None))
+            .map(|face| face.map(CachedTypeface::Skia))
     }
 
     pub(super) fn face_file(
@@ -201,8 +194,8 @@ impl HtmlGlyphRasterizer<'_> {
 
     #[cfg(test)]
     pub(super) fn map_face_data(&self, id: usvg::fontdb::ID, path: &Path) -> Result<Data, String> {
-        Ok(Data::new_with_owner(FontBytes::Snapshot(
-            self.face_snapshot(id, path)?,
+        Ok(Data::new_with_owner(FontBytes(
+            self.face_snapshot(id, path, false)?,
         )))
     }
 
@@ -210,6 +203,7 @@ impl HtmlGlyphRasterizer<'_> {
         &self,
         id: usvg::fontdb::ID,
         path: &Path,
+        registered_immutable: bool,
     ) -> Result<Arc<FontSnapshot>, String> {
         let snapshot = ResourceBytes::font_snapshot(path, |length| {
             eligible_immutable_system_path(path, length)
@@ -220,10 +214,11 @@ impl HtmlGlyphRasterizer<'_> {
         .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
         /* WHY: 読み取り専用のシステムスナップショットでは同じパスの内容が変わらない。 */
         if snapshot.is_immutable_mapping()
-            && matches!(
-                self.database.face_source(id),
-                Some((usvg::fontdb::Source::File(registered), _)) if registered == path
-            )
+            && (registered_immutable
+                || matches!(
+                    self.database.face_source(id),
+                    Some((usvg::fontdb::Source::File(registered), _)) if registered == path
+                ))
         {
             return Ok(snapshot);
         }

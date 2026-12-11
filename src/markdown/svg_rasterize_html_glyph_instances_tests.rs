@@ -24,10 +24,15 @@ mod tracking;
 mod fixture_tests;
 
 fn variable_tree(content: &str) -> Result<Tree, String> {
+    variable_tree_with_source(
+        content,
+        Source::File(PathBuf::from("/System/Library/Fonts/SFNS.ttf")),
+    )
+}
+
+fn variable_tree_with_source(content: &str, source: Source) -> Result<Tree, String> {
     let mut database = Database::new();
-    let ids = database.load_font_source(Source::File(PathBuf::from(
-        "/System/Library/Fonts/SFNS.ttf",
-    )));
+    let ids = database.load_font_source(source);
     let id = *ids.first().ok_or("SFNS variable face unavailable")?;
     let face = database.face(id).ok_or("SFNS face missing")?;
     let family = &face.families.first().ok_or("SFNS family missing")?.0;
@@ -94,6 +99,32 @@ fn immutable_variable_faces_reuse_their_skia_id_across_rasterizers() -> Result<(
     assert_ne!(id, second_bold.typeface.as_skia().unique_id());
     assert_instance_readback(&second_regular, REGULAR_WEIGHT)?;
     assert_instance_readback(&second_bold, BOLD_WEIGHT)
+}
+
+#[test]
+fn registered_variable_faces_reuse_skia_without_retaining_the_session_mapping()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::markdown::svg_rasterize::text_shaping::{
+        immutable_font_mappings, stamp_path_uncached,
+    };
+
+    let path = PathBuf::from("/System/Library/Fonts/SFNS.ttf").canonicalize()?;
+    let stamp = stamp_path_uncached(&path).map_err(|_| "system font stamp unavailable")?;
+    let bytes = immutable_font_mappings::acquire(&path, &stamp, stamp.file_length())
+        .ok_or("registered system font mapping unavailable")?;
+    let mapping = Arc::downgrade(&bytes);
+    let tree = variable_tree_with_source(REGULAR_AND_BOLD_SVG, Source::SharedFile(path, bytes))?;
+    let regular = text(&tree, "regular")?;
+    let first = prepared(&HtmlGlyphRasterizer::new(tree.fontdb()), regular)?;
+    let second = prepared(&HtmlGlyphRasterizer::new(tree.fontdb()), regular)?;
+    assert_eq!(
+        first.typeface.as_skia().unique_id(),
+        second.typeface.as_skia().unique_id()
+    );
+    assert_instance_readback(&second, REGULAR_WEIGHT)?;
+    drop((first, second, tree));
+    assert!(mapping.upgrade().is_none());
+    Ok(())
 }
 
 #[test]

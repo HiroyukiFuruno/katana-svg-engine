@@ -16,16 +16,13 @@ pub(in crate::markdown::svg_rasterize::html_glyph) mod native_ttc;
 
 const PHYSICAL_FACE_CACHE_BYTES: u64 = 32 * 1024 * 1024;
 const PHYSICAL_FACE_OVERHEAD_BYTES: usize = 4096;
-type PhysicalFaceKey = (PhysicalFontSource, u32);
+const NATIVE_FACE_CACHE_LIMIT: u64 = 16;
+type PhysicalFaceKey = (String, u32);
 type PhysicalFaceValue = (Option<Typeface>, u32);
 type PhysicalFaceCache = Cache<PhysicalFaceKey, PhysicalFaceValue>;
+type NativeFaceCache = Cache<(PathBuf, FileStamp, u32), Option<Typeface>>;
 static PHYSICAL_FACES: OnceLock<PhysicalFaceCache> = OnceLock::new();
-
-#[derive(Eq, Hash, PartialEq)]
-pub(super) enum PhysicalFontSource {
-    Snapshot(String),
-    Registered(PathBuf, FileStamp),
-}
+static NATIVE_FACES: OnceLock<NativeFaceCache> = OnceLock::new();
 
 fn physical_face_cache() -> &'static PhysicalFaceCache {
     PHYSICAL_FACES.get_or_init(|| {
@@ -45,17 +42,12 @@ impl HtmlGlyphRasterizer<'_> {
         snapshot: Arc<FontSnapshot>,
     ) -> Result<Option<CachedTypeface>, String> {
         let immutable = snapshot.is_immutable_mapping();
-        let face = self.cached_backend_face(
-            PhysicalFontSource::Snapshot(snapshot.cache_key()),
-            index,
-            || {
-                let native = snapshot
-                    .is_immutable_mapping()
-                    .then(|| self.native_typeface(id, path, index, snapshot.as_ref().as_ref()))
-                    .flatten();
-                (Data::new_with_owner(FontBytes::Snapshot(snapshot)), native)
-            },
-        )?;
+        let face = self.cached_backend_face(snapshot.cache_key(), index, || {
+            let native = immutable
+                .then(|| self.native_typeface(id, path, index, snapshot.as_ref().as_ref()))
+                .flatten();
+            (Data::new_with_owner(FontBytes(snapshot)), native)
+        })?;
         Ok(face.map(if immutable {
             CachedTypeface::ReusableSkia
         } else {
@@ -69,12 +61,14 @@ impl HtmlGlyphRasterizer<'_> {
         path: &Path,
         index: u32,
         stamp: FileStamp,
-        bytes: MappedFontBytes,
-    ) -> Result<Option<CachedTypeface>, String> {
-        let key = PhysicalFontSource::Registered(path.to_owned(), stamp);
-        /* WHY: ファイルURLから生成した書体だけを共有し、セッションのmappingをcacheに保持しない。 */
-        let (native, _) = physical_face_cache().get_with((key, index), || {
-            let native = self.database.face(id).and_then(|face| {
+        bytes: &MappedFontBytes,
+    ) -> Option<CachedTypeface> {
+        let key = (path.to_owned(), stamp, index);
+        /* WHY: URL由来の書体はセッションのmappingを保持しない。データを保持する書体の容量枠と競合させない。 */
+        let native = NATIVE_FACES
+            .get_or_init(|| Cache::new(NATIVE_FACE_CACHE_LIMIT))
+            .get_with(key, || {
+                let face = self.database.face(id)?;
                 native_ttc::selected_typeface(
                     path,
                     index,
@@ -82,17 +76,7 @@ impl HtmlGlyphRasterizer<'_> {
                     bytes.as_ref().as_ref(),
                 )
             });
-            let weight = native.as_ref().map_or(PHYSICAL_FACE_OVERHEAD_BYTES, |_| {
-                bytes.as_ref().as_ref().len()
-            });
-            (native, u32::try_from(weight).unwrap_or(u32::MAX))
-        });
-        if let Some(native) = native {
-            return Ok(Some(CachedTypeface::ReusableSkia(native)));
-        }
-        let data = Data::new_with_owner(FontBytes::Mapped(bytes));
-        let (face, _) = self.load_backend_face(index, (data, None))?;
-        Ok(face.map(CachedTypeface::Skia))
+        native.map(CachedTypeface::ReusableSkia)
     }
 
     fn native_typeface(&self, id: ID, path: &Path, index: u32, bytes: &[u8]) -> Option<Typeface> {
@@ -102,12 +86,12 @@ impl HtmlGlyphRasterizer<'_> {
 
     pub(super) fn cached_backend_face(
         &self,
-        key: PhysicalFontSource,
+        digest: String,
         index: u32,
         source: impl FnOnce() -> (Data, Option<Typeface>),
     ) -> Result<Option<Typeface>, String> {
         let result = physical_face_cache()
-            .try_get_with((key, index), || self.load_backend_face(index, source()));
+            .try_get_with((digest, index), || self.load_backend_face(index, source()));
         cached_face_result(result)
     }
 
