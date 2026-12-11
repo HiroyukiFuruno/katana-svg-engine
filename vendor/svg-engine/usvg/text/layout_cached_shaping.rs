@@ -8,6 +8,27 @@ use super::{
 };
 use crate::svg_engine::usvg::FontVariation;
 
+/* WHY: 短い静的ASCIIではshaperの初期化が支配的になる。長文と複雑な書体は従来のキャッシュ経路に留める。 */
+const MAX_LEGACY_ASCII_RUN_BYTES: usize = 64;
+
+pub(super) fn prefers_validated_legacy_ascii(
+    text: &str,
+    small_caps: bool,
+    variable_font: impl FnOnce() -> bool,
+) -> bool {
+    if text.is_empty()
+        || text.len() > MAX_LEGACY_ASCII_RUN_BYTES
+        || !text
+            .bytes()
+            .all(|byte| byte == b' ' || byte.is_ascii_graphic())
+        || small_caps
+    {
+        return false;
+    }
+    /* WHY: 軸を持たない書体では、CSSが渡すウェイトなどの指定値は字形の可変軸に適用されない。 */
+    !variable_font()
+}
+
 pub(super) fn shape(
     base: &Font,
     text: &str,
@@ -86,4 +107,36 @@ pub(super) fn shape(
         );
     }
     Some(glyphs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_LEGACY_ASCII_RUN_BYTES, prefers_validated_legacy_ascii};
+    #[test]
+    fn accepts_short_ascii_graphic_runs_and_space() {
+        assert!(prefers_validated_legacy_ascii("AWS 2026", false, || false));
+        assert!(prefers_validated_legacy_ascii(
+            &"A".repeat(MAX_LEGACY_ASCII_RUN_BYTES),
+            false,
+            || false,
+        ));
+    }
+
+    #[test]
+    fn rejects_empty_non_ascii_control_and_long_runs() {
+        assert!(!prefers_validated_legacy_ascii("", false, || false));
+        assert!(!prefers_validated_legacy_ascii("日本語", false, || false));
+        assert!(!prefers_validated_legacy_ascii("A\nB", false, || false));
+        assert!(!prefers_validated_legacy_ascii(
+            &"A".repeat(MAX_LEGACY_ASCII_RUN_BYTES + 1),
+            false,
+            || false,
+        ));
+    }
+
+    #[test]
+    fn rejects_small_caps_and_fonts_with_actual_variation_axes() {
+        assert!(!prefers_validated_legacy_ascii("ASCII", true, || false));
+        assert!(!prefers_validated_legacy_ascii("ASCII", false, || true));
+    }
 }
