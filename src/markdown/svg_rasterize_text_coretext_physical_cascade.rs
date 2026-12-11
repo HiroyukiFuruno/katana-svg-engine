@@ -26,11 +26,16 @@ impl PhysicalCascade {
             .descriptors
             .get_or_init(|| default_descriptors(base))
             .as_ref()?;
-        // SAFETY: 基準書体はCoreTextが作成した有効な参照。
+        /* SAFETY: 基準書体はCoreTextが作成した有効な参照。 */
         let size = unsafe { base.size() };
+        let check_coverage =
+            crate::markdown::svg_rasterize::text_shaping::scope::font_coverage_budget::take();
         for index in 0..list.len().min(MAX_CANDIDATES) {
             let descriptor = list.get(index)?.downcast::<CTFontDescriptor>().ok()?;
-            // SAFETY: 型検査した書体記述子と、基準書体と同じサイズを用いる。
+            if check_coverage && partial_cmap::excludes(&descriptor, unit) == Some(true) {
+                continue;
+            }
+            /* SAFETY: 型検査した書体記述子と、基準書体と同じサイズを用いる。 */
             let font = unsafe { CTFont::with_font_descriptor(&descriptor, size, std::ptr::null()) };
             if glyph(&font, unit).is_some() {
                 /* WHY: 最初の候補が合成書体や可変書体なら、候補を飛ばさずCoreTextへ戻す。 */
@@ -40,6 +45,9 @@ impl PhysicalCascade {
         None
     }
 }
+
+#[path = "svg_rasterize_text_coretext_partial_cmap.rs"]
+mod partial_cmap;
 
 fn default_descriptors(base: &CTFont) -> Option<Descriptors> {
     // SAFETY: CoreTextの既定言語と、CFTypeの配列として公開される戻り値を使う。
@@ -95,61 +103,116 @@ mod tests {
     #[test]
     fn file_backed_query_matches_coretext_identity_and_glyph()
     -> Result<(), Box<dyn std::error::Error>> {
-        let mut compared = 0;
-        for (path, name) in [
+        /* WHY: frame quota外の直接呼出しは従来のCoreText選択を維持する。 */
+        assert!(!crate::markdown::svg_rasterize::text_shaping::scope::font_coverage_budget::take());
+        let compared = [
             ("/System/Library/Fonts/Times.ttc", "Times-Roman"),
             ("/System/Library/Fonts/Supplemental/Arial.ttf", "ArialMT"),
-        ] {
-            let mut database = Database::new();
-            database.load_font_file(path)?;
-            let id = database
-                .faces()
-                .find(|face| face.post_script_name == name)
-                .ok_or("physical base font missing")?
-                .id;
-            for language in [
-                None,
-                Some("ja"),
-                Some("zh-Hans"),
-                Some("zh-Hant"),
-                Some("ko"),
-                Some("en"),
-            ] {
-                let query = NativeHtmlFallbackQuery::new(
-                    NativeHtmlFallbackBase::FileBackedSelectedFace {
-                        database: &database,
-                        id,
-                    },
-                    16.0,
-                    400,
-                    language,
-                )
-                .ok_or("file-backed fallback query unavailable")?;
-                assert_eq!(query.physical_cascade.is_some(), language.is_none());
-                let language = language.map(CFString::from_str);
-                for character in ['装', '裝', 'を', '語', '韓'] {
-                    let reference = fallback_for_string_with_language(
-                        &query.base,
-                        character,
-                        language.as_deref(),
-                    );
-                    let selected = query
-                        .select(character)
-                        .ok_or("native fallback unavailable")?;
-                    assert_same_face(&selected.font, &reference, character as u16)?;
-                    if query
-                        .physical_cascade
-                        .as_ref()
-                        .and_then(|cascade| cascade.select(&query.base, character))
-                        .is_some()
-                    {
-                        compared += 1;
-                    }
-                }
-            }
-        }
+        ]
+        .into_iter()
+        .try_fold(0, |total, (path, name)| {
+            compare_file_backed_font(path, name).map(|count| total + count)
+        })?;
         assert!(compared > 0);
         Ok(())
+    }
+
+    fn compare_file_backed_font(
+        path: &str,
+        name: &str,
+    ) -> Result<usize, Box<dyn std::error::Error>> {
+        let mut database = Database::new();
+        database.load_font_file(path)?;
+        let id = database
+            .faces()
+            .find(|face| face.post_script_name == name)
+            .ok_or("physical base font missing")?
+            .id;
+        [
+            None,
+            Some("ja"),
+            Some("zh-Hans"),
+            Some("zh-Hant"),
+            Some("ko"),
+            Some("en"),
+        ]
+        .into_iter()
+        .try_fold(0, |total, language| {
+            compare_language(&database, id, language).map(|count| total + count)
+        })
+    }
+
+    fn compare_language(
+        database: &Database,
+        id: resvg::usvg::fontdb::ID,
+        language: Option<&str>,
+    ) -> Result<usize, Box<dyn std::error::Error>> {
+        let query = NativeHtmlFallbackQuery::new(
+            NativeHtmlFallbackBase::FileBackedSelectedFace { database, id },
+            16.0,
+            400,
+            language,
+        )
+        .ok_or("file-backed fallback query unavailable")?;
+        assert_eq!(query.physical_cascade.is_some(), language.is_none());
+        let language = language.map(CFString::from_str);
+        ['装', '裝', 'を', '語', '韓']
+            .into_iter()
+            .try_fold(0, |total, character| {
+                compare_character(&query, language.as_deref(), character)
+                    .map(|selected| total + usize::from(selected))
+            })
+    }
+
+    fn compare_character(
+        query: &NativeHtmlFallbackQuery,
+        language: Option<&CFString>,
+        character: char,
+    ) -> Result<bool, Box<dyn std::error::Error>> {
+        let reference = fallback_for_string_with_language(&query.base, character, language);
+        let selected = query
+            .select(character)
+            .ok_or("native fallback unavailable")?;
+        assert_same_face(&selected.font, &reference, character as u16)?;
+        Ok(query
+            .physical_cascade
+            .as_ref()
+            .and_then(|cascade| cascade.select(&query.base, character))
+            .is_some())
+    }
+
+    #[test]
+    fn bounded_coverage_preserves_the_file_backed_cascade() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let path = "/System/Library/Fonts/Supplemental/Arial.ttf";
+        let mut database = Database::new();
+        database.load_font_file(path)?;
+        let id = database
+            .faces()
+            .find(|face| face.post_script_name == "ArialMT")
+            .ok_or("Arial physical base font missing")?
+            .id;
+        let query = NativeHtmlFallbackQuery::new(
+            NativeHtmlFallbackBase::FileBackedSelectedFace {
+                database: &database,
+                id,
+            },
+            16.0,
+            400,
+            None,
+        )
+        .ok_or("file-backed fallback query unavailable")?;
+
+        crate::markdown::svg_rasterize::HtmlFontFrameCache::default().with_frame(|| {
+            for character in ['装', '裝', 'を', '語', '韓'] {
+                let reference = fallback_for_string_with_language(&query.base, character, None);
+                let actual = query
+                    .select(character)
+                    .ok_or("native fallback unavailable after coverage check")?;
+                assert_same_face(&actual.font, &reference, character as u16)?;
+            }
+            Ok(())
+        })
     }
 
     fn assert_same_face(

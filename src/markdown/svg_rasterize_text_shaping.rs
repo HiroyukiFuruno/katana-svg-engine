@@ -78,7 +78,7 @@ pub(super) use usvg_cmap::install as install_html_font_resolver;
 pub(super) use usvg_cmap::loaded_html_font;
 
 #[path = "svg_rasterize_text_shaping_scope.rs"]
-mod scope;
+pub(in crate::markdown::svg_rasterize::text_shaping) mod scope;
 pub use scope::HtmlFontFrameCache;
 pub(super) use scope::with_render_scoped_stamp_batch;
 #[cfg(windows)]

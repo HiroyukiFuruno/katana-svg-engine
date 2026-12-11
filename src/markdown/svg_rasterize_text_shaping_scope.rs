@@ -1,4 +1,7 @@
 use super::{family_scope_cache, font, harfrust, measurement_token};
+#[cfg(target_os = "macos")]
+#[path = "svg_rasterize_text_font_coverage_budget.rs"]
+pub(in crate::markdown::svg_rasterize::text_shaping) mod font_coverage_budget;
 #[cfg(windows)]
 use std::{path::Path, sync::Arc};
 
@@ -25,6 +28,8 @@ impl HtmlFontFrameCache {
         font_platform().with_html_font_frame(|| {
             /* WHY: layoutとrasterで共有する書体の選択結果はframeごとに再評価する。 */
             let _font_scope = harfrust::face_cache::FontFaceCacheScope::enter();
+            #[cfg(target_os = "macos")]
+            let _font_probe_quota = font_coverage_budget::Scope::enter();
             #[cfg(target_os = "macos")]
             let _fallback_scope = super::native_html_runs::Scope::enter(&self.native_files);
             #[cfg(target_os = "macos")]

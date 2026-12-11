@@ -160,7 +160,9 @@ fn collection_face_count(bytes: &[u8]) -> Option<u32> {
     (count <= MAX_COLLECTION_FACES).then_some(count)
 }
 
-fn postscript_name(item: ttf_parser::name::Name<'_>) -> Option<String> {
+pub(in crate::markdown::svg_rasterize) fn postscript_name(
+    item: ttf_parser::name::Name<'_>,
+) -> Option<String> {
     let name = if let Some(name) = item.to_string() {
         name
     } else if item.platform_id == ttf_parser::PlatformId::Macintosh
