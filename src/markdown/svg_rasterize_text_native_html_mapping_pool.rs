@@ -1,6 +1,9 @@
-use super::super::super::super::harfrust::map_immutable_font_data;
-use super::{Arc, FileStamp, MappedFontBytes, Path, PathBuf};
-use std::sync::{Mutex, Weak};
+use super::FileStamp;
+use super::harfrust::{MappedFontBytes, eligible_immutable_system_path, map_immutable_font_data};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, Weak},
+};
 
 const MAX_TRACKED_MAPPINGS: usize = 32;
 
@@ -12,7 +15,18 @@ struct Mapping {
 
 static MAPPINGS: Mutex<Vec<Mapping>> = Mutex::new(Vec::new());
 
-pub(super) fn acquire(path: &Path, stamp: &FileStamp, length: u64) -> Option<MappedFontBytes> {
+pub(in crate::markdown::svg_rasterize) fn acquire(
+    path: &Path,
+    stamp: &FileStamp,
+    length: u64,
+) -> Option<MappedFontBytes> {
+    if !stamp.durable_reusable() || !eligible_immutable_system_path(path, length).ok()? {
+        return None;
+    }
+    acquire_mapping(path, stamp, length)
+}
+
+fn acquire_mapping(path: &Path, stamp: &FileStamp, length: u64) -> Option<MappedFontBytes> {
     let mut mappings = MAPPINGS.lock().unwrap_or_else(|error| error.into_inner());
     mappings.retain(|mapping| mapping.bytes.strong_count() != 0);
     if let Some(bytes) = lookup(&mappings, path, stamp) {
@@ -30,6 +44,15 @@ pub(super) fn acquire(path: &Path, stamp: &FileStamp, length: u64) -> Option<Map
     Some(bytes)
 }
 
+pub(in crate::markdown::svg_rasterize) fn contains(
+    path: &Path,
+    stamp: &FileStamp,
+    bytes: &MappedFontBytes,
+) -> bool {
+    let mappings = MAPPINGS.lock().unwrap_or_else(|error| error.into_inner());
+    lookup(&mappings, path, stamp).is_some_and(|mapped| Arc::ptr_eq(&mapped, bytes))
+}
+
 fn lookup(mappings: &[Mapping], path: &Path, stamp: &FileStamp) -> Option<MappedFontBytes> {
     mappings
         .iter()
@@ -41,11 +64,11 @@ fn lookup(mappings: &[Mapping], path: &Path, stamp: &FileStamp) -> Option<Mapped
 #[cfg(test)]
 mod tests {
     use super::super::observe_path_stamp;
-    use super::{MAPPINGS, acquire};
+    use super::{MAPPINGS, acquire_mapping};
     use katana_render_support::process::ProcessService;
     use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
-    const CASE: &str = "markdown::svg_rasterize::text_shaping::native_html_runs::memo::files::mapping_pool::tests::poisoned_mapping_pool_recovers_and_rejects_failed_mapping";
+    const CASE: &str = "markdown::svg_rasterize::text_shaping::immutable_font_mappings::tests::poisoned_mapping_pool_recovers_and_rejects_failed_mapping";
     const STAMP_BYTES: &[u8] = b"stamp";
 
     #[test]
@@ -73,8 +96,8 @@ mod tests {
             .ok()
             .ok_or("fixture stamp missing")?;
         let missing = fixture.path().join("missing.ttf");
-        assert!(acquire(&missing, &stamp, 0).is_none());
-        let mapped = acquire(&stamp_source, &stamp, STAMP_BYTES.len() as u64)
+        assert!(acquire_mapping(&missing, &stamp, 0).is_none());
+        let mapped = acquire_mapping(&stamp_source, &stamp, STAMP_BYTES.len() as u64)
             .ok_or("valid bytes were not mapped after the failed attempt")?;
         assert_eq!(mapped.as_ref().as_ref(), STAMP_BYTES);
         Ok(())

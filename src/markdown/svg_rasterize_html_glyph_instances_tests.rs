@@ -80,6 +80,23 @@ fn axis(instance: &VariableInstance, tag: Tag) -> Result<f32, String> {
 }
 
 #[test]
+fn immutable_variable_faces_reuse_their_skia_id_across_rasterizers() -> Result<(), String> {
+    let tree = variable_tree(REGULAR_AND_BOLD_SVG)?;
+    let first = HtmlGlyphRasterizer::new(tree.fontdb());
+    let second = HtmlGlyphRasterizer::new(tree.fontdb());
+    let regular = text(&tree, "regular")?;
+    let bold = text(&tree, "bold")?;
+    let first_regular = prepared(&first, regular)?;
+    let second_regular = prepared(&second, regular)?;
+    let second_bold = prepared(&second, bold)?;
+    let id = first_regular.typeface.as_skia().unique_id();
+    assert_eq!(id, second_regular.typeface.as_skia().unique_id());
+    assert_ne!(id, second_bold.typeface.as_skia().unique_id());
+    assert_instance_readback(&second_regular, REGULAR_WEIGHT)?;
+    assert_instance_readback(&second_bold, BOLD_WEIGHT)
+}
+
+#[test]
 fn variable_regular_and_bold_share_physical_face_without_changing_layout() -> Result<(), String> {
     let tree = variable_tree(REGULAR_AND_BOLD_SVG)?;
     let rasterizer = HtmlGlyphRasterizer::new(tree.fontdb());

@@ -1,17 +1,51 @@
 use super::{CachedFace, CachedTypeface, HtmlGlyphRasterizer};
 use crate::markdown::svg_rasterize::html_glyph_variations;
+use moka::sync::Cache as SharedCache;
 use resvg::usvg::{self, FontVariation, fontdb::ID};
-use skia_safe::Typeface;
-use std::{collections::HashMap, path::PathBuf, rc::Rc};
+use skia_safe::{Typeface, typeface::TypefaceId};
+use std::{collections::HashMap, path::PathBuf, rc::Rc, sync::OnceLock};
 
 #[path = "svg_rasterize_html_glyph_instance_typeface.rs"]
 mod typeface;
 use typeface::instantiate;
 
+const SHARED_INSTANCE_LIMIT: u64 = 32;
+type AxisKey = Vec<(skrifa::Tag, u32)>;
+type AppliedTypeface = (Typeface, Vec<FontVariation>);
+type SharedInstances = SharedCache<(TypefaceId, AxisKey), AppliedTypeface>;
+static SHARED_INSTANCES: OnceLock<SharedInstances> = OnceLock::new();
+
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct InstanceKey {
     font: ID,
-    axes: Vec<(skrifa::Tag, u32)>,
+    axes: AxisKey,
+}
+
+fn instantiate_verified(
+    base: &CachedTypeface,
+    design: &[FontVariation],
+    requested: &InstanceKey,
+) -> Result<AppliedTypeface, String> {
+    let build = || {
+        let (typeface, applied) = instantiate(base.as_skia(), design)?;
+        /* WHY: 実Typefaceが適用した全axisを照合してから、描画とcacheへ渡す。 */
+        if InstanceKey::new(requested.font, &applied)? != *requested {
+            return Err(format!(
+                "Skia applied variation coordinates differ for face {:?}",
+                requested.font,
+            ));
+        }
+        Ok((typeface, applied))
+    };
+    let CachedTypeface::ReusableSkia(base) = base else {
+        return build();
+    };
+    /* WHY: 同じ物理書体と変化軸に別のSkia IDを振ると、同じ字形のcacheが増える。 */
+    let key = (base.unique_id(), requested.axes.clone());
+    SHARED_INSTANCES
+        .get_or_init(|| SharedCache::new(SHARED_INSTANCE_LIMIT))
+        .try_get_with(key, build)
+        .map_err(|error| error.to_string())
 }
 
 impl InstanceKey {
@@ -98,15 +132,8 @@ impl HtmlGlyphRasterizer<'_> {
         let Some(base) = self.variable_base(id, file)? else {
             return Ok(None);
         };
-        let (typeface, applied_axes) = instantiate(base.as_skia(), design)?;
-        let actual_key = InstanceKey::new(id, &applied_axes)?;
-        /* WHY: 要求値を適用済みと見なさず、実Typefaceの全axisをcacheとmetricsへ束縛する。 */
-        if actual_key != requested_key {
-            return Err(format!(
-                "Skia applied variation coordinates differ for face {id:?}"
-            ));
-        }
-        self.cache_variable_instance(id, typeface, applied_axes, actual_key)
+        let (typeface, applied_axes) = instantiate_verified(&base, design, &requested_key)?;
+        self.cache_variable_instance(id, typeface, applied_axes, requested_key)
             .map(Some)
     }
 

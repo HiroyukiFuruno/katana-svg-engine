@@ -4,12 +4,13 @@ use skia_safe::Typeface;
 #[derive(Clone)]
 pub(super) enum CachedTypeface {
     Skia(Typeface),
+    ReusableSkia(Typeface),
 }
 
 impl CachedTypeface {
     pub(super) fn as_skia(&self) -> &Typeface {
         match self {
-            Self::Skia(typeface) => typeface,
+            Self::Skia(typeface) | Self::ReusableSkia(typeface) => typeface,
         }
     }
 }

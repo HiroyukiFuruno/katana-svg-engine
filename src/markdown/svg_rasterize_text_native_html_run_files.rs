@@ -3,19 +3,13 @@ use super::super::super::font::platform_fallback::actual_fallback::{
 };
 use super::super::super::font::{FileStamp, observe_path_stamp};
 use super::super::super::harfrust::MappedFontBytes;
+use super::super::super::immutable_font_mappings as mapping_pool;
 use super::MAX_PHYSICAL_FONTS;
 use objc2_core_text::CTFont;
 use resvg::usvg::fontdb::{Database, ID, Source};
 use sha2::{Digest, Sha256};
-use std::{
-    cell::RefCell,
-    path::{Path, PathBuf},
-    rc::Rc,
-    sync::Arc,
-};
+use std::{cell::RefCell, path::PathBuf, rc::Rc, sync::Arc};
 
-#[path = "svg_rasterize_text_native_html_mapping_pool.rs"]
-mod mapping_pool;
 #[path = "svg_rasterize_text_selected_font_snapshot.rs"]
 mod selected_snapshot;
 use selected_snapshot::{map_large_source, map_source};

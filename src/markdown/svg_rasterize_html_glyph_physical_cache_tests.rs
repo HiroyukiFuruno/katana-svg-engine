@@ -7,10 +7,11 @@ use std::path::Path;
 fn malformed_nonzero_collection_propagates_repacking_failure() {
     let database = resvg::usvg::fontdb::Database::new();
     let rasterizer = HtmlGlyphRasterizer::new(&database);
-    let result =
-        rasterizer.cached_backend_face("test-malformed-nonzero-collection".to_owned(), 1, || {
-            (Data::new_copy(b"invalid TTC"), None)
-        });
+    let result = rasterizer.cached_backend_face(
+        PhysicalFontSource::Snapshot("test-malformed-nonzero-collection".to_owned()),
+        1,
+        || (Data::new_copy(b"invalid TTC"), None),
+    );
     assert!(
         result.is_err(),
         "malformed collection unexpectedly accepted"
