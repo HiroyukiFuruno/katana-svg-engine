@@ -32,6 +32,38 @@ pub(super) use svg_x_height::svg_run_x_height_with_face;
 const HARFRUST_SCALE: f32 = 65_536.0;
 const FONT_VARIATION_COUNT: usize = 3;
 
+#[cfg(target_os = "macos")]
+pub(in crate::markdown::svg_rasterize) fn load_layout_font(
+    database: &usvg::fontdb::Database,
+    face_id: usvg::fontdb::ID,
+    shape: &mut dyn FnMut(&harfrust::Font) -> bool,
+) -> usvg::LayoutFontLoad {
+    use usvg::{LayoutFontLoad, fontdb::Source};
+
+    let Some((source, index)) = database.face_source(face_id) else {
+        return LayoutFontLoad::Rejected;
+    };
+    let face = match source {
+        Source::File(path) => match face_cache::layout_file_font(database, face_id, &path, index) {
+            Ok(Some(face)) => face,
+            /* WHY: 大きな書体や変更可能なファイルは、全バイトを複製しない既存の字形処理を使う。 */
+            Ok(None) => return LayoutFontLoad::UseDefault,
+            Err(_) => return LayoutFontLoad::Rejected,
+        },
+        Source::Binary(_) | Source::SharedFile(_, _) => {
+            let Some(face) = face_cache::font_for_face(database, face_id) else {
+                return LayoutFontLoad::Rejected;
+            };
+            face
+        }
+    };
+    if shape(&face) && face_cache::commit_file_font(database, face_id, &face) {
+        LayoutFontLoad::Accepted
+    } else {
+        LayoutFontLoad::Rejected
+    }
+}
+
 #[cfg(test)]
 #[path = "svg_rasterize_text_harfrust_source_tests.rs"]
 mod source_tests;

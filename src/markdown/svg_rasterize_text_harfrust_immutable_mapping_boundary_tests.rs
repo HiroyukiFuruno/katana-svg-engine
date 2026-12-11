@@ -2,6 +2,7 @@ use super as mapping;
 use super::super::super::super::font::FontSourceGeneration;
 use super::super::FontFaceCacheScope;
 use super::super::entry::load_file_font;
+use super::super::load::{commit_file_font, layout_file_font};
 use crate::markdown::svg_rasterize::font_file_fixture::FONT_BYTES;
 use resvg::usvg::fontdb::{Database, ID, Source};
 use std::{
@@ -80,6 +81,21 @@ fn immutable_mapping_checks_the_actual_system_font_length() -> Result<(), String
     assert_eq!(loaded.retained_source_bytes, source.length as usize);
     let changed_length = source.load(source.length + 1, generation);
     assert!(changed_length.is_err_and(|error| error.contains("mapping length changed")));
+    Ok(())
+}
+
+#[test]
+fn layout_loader_reuses_committed_mapping_and_declines_mismatched_source() -> Result<(), String> {
+    let source = system_font()?;
+    let _scope = FontFaceCacheScope::enter();
+    let load = |index| layout_file_font(&source.database, source.face, &source.path, index);
+    let mapped = load(source.index)?.ok_or("layout mapping missing")?;
+    assert!(mapped.poisoned.is_none());
+    assert!(commit_file_font(&source.database, source.face, &mapped));
+    let reused = load(source.index)?.ok_or("committed layout mapping missing")?;
+    assert_eq!(mapped.key, reused.key);
+    assert!(reused.clean(&source.database, source.face));
+    assert!(load(source.index + 1)?.is_none());
     Ok(())
 }
 

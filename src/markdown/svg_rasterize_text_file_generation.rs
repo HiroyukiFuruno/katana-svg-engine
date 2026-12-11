@@ -46,6 +46,14 @@ impl FontSourceGeneration {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    pub(in super::super) fn file_stamp(&self) -> Option<&FileStamp> {
+        match &self.0 {
+            Generation::File(stamp) => Some(stamp),
+            Generation::Immutable | Generation::Unavailable => None,
+        }
+    }
+
     pub(in super::super) fn is_file(&self) -> bool {
         matches!(self.0, Generation::File(_))
     }

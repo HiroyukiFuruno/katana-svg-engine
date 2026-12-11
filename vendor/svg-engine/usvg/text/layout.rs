@@ -13,6 +13,11 @@ use skrifa::prelude::Size;
 use skrifa::raw::TableProvider;
 use strict_num::NonZeroPositiveF32;
 use svg_harfrust::ShapeOptions;
+
+#[cfg(target_os = "macos")]
+#[path = "layout_cached_shaping.rs"]
+mod cached_shaping;
+
 use tiny_skia_path::{NonZeroRect, Transform};
 use unicode_script::UnicodeScript;
 
@@ -1837,6 +1842,16 @@ fn shape_text_with_font(
     font_optical_sizing: crate::svg_engine::usvg::FontOpticalSizing,
     fontdb: &fontdb::Database,
 ) -> Option<Vec<Glyph>> {
+    #[cfg(target_os = "macos")]
+    if let Some(shaped) = super::font_loader::with_font(fontdb, font.id, |base| {
+        cached_shaping::shape(
+            base, text, &font, small_caps, apply_kerning, variations, font_size,
+            font_optical_sizing,
+        )
+    }) {
+        return shaped;
+    }
+
     fontdb.with_face_data(font.id, |font_data, face_index| -> Option<Vec<Glyph>> {
         use svg_harfrust::{ShaperData, ShaperInstance};
 
@@ -1934,26 +1949,54 @@ fn append_shaped_glyphs(
 ) {
     let positions = output.glyph_positions();
     let infos = output.glyph_infos();
-    for i in 0..output.len() {
-        let pos = positions[i];
-        let info = infos[i];
-        let idx = run_start + info.cluster as usize;
-        let start = info.cluster as usize;
+    append_glyph_records(output.len(), sub_text, run_start, ltr, font, glyphs, |index| {
+        let info = infos.get(index)?;
+        let position = positions.get(index)?;
+        Some(GlyphRecord {
+            id: info.glyph_id,
+            cluster: info.cluster as usize,
+            dx: position.x_offset,
+            dy: position.y_offset,
+            width: position.x_advance,
+        })
+    });
+}
+
+struct GlyphRecord {
+    id: u32,
+    cluster: usize,
+    dx: i32,
+    dy: i32,
+    width: i32,
+}
+
+fn append_glyph_records(
+    count: usize,
+    sub_text: &str,
+    run_start: usize,
+    ltr: bool,
+    font: &Arc<ResolvedFont>,
+    glyphs: &mut Vec<Glyph>,
+    get: impl Fn(usize) -> Option<GlyphRecord>,
+) {
+    for i in 0..count {
+        let Some(record) = get(i) else { return };
+        let start = record.cluster;
         let end = if ltr {
             i.checked_add(1)
         } else {
             i.checked_sub(1)
         }
-        .and_then(|last| infos.get(last))
-        .map_or(sub_text.len(), |info| info.cluster as usize);
+        .and_then(&get)
+        .map_or(sub_text.len(), |record| record.cluster);
         glyphs.push(Glyph {
-            byte_idx: ByteIndex::new(idx),
+            byte_idx: ByteIndex::new(run_start + start),
             cluster_len: end.checked_sub(start).unwrap_or(0),
             text: sub_text[start..end].to_string(),
-            id: GlyphId(info.glyph_id),
-            dx: pos.x_offset,
-            dy: pos.y_offset,
-            width: pos.x_advance,
+            id: GlyphId(record.id),
+            dx: record.dx,
+            dy: record.dy,
+            width: record.width,
             font: font.clone(),
         });
     }

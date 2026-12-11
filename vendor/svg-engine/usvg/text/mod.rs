@@ -13,6 +13,10 @@ pub(crate) mod flatten;
 mod transform;
 
 mod colr;
+#[cfg(target_os = "macos")]
+mod font_loader;
+#[cfg(target_os = "macos")]
+pub(crate) use font_loader::{LayoutFontLoad, with_layout_font_loader};
 /// Provides access to the layout of a text node.
 pub mod layout;
 

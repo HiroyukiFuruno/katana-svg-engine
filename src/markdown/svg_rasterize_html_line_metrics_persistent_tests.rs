@@ -53,6 +53,16 @@ fn assert_repaint(stats: &Stats, reusable: bool) {
 
 #[test]
 fn real_line_metrics_survive_frame_clear_only_with_valid_factory_token() -> Result<(), String> {
+    const CHILD_CASE: &str = "KRR_PERSISTENT_LINE_FRAME_CLEAR_CHILD";
+    const CASE_NAME: &str = "markdown::svg_rasterize::text_shaping::line_metrics::persistent::tests::real_line_metrics_survive_frame_clear_only_with_valid_factory_token";
+    /* WHY: frameの消去だけの影響を調べ、他テストのfactory evictionから分離する。 */
+    if !katana_render_support::process::ProcessService::enter_isolated_test_child(
+        CHILD_CASE, CASE_NAME,
+    )
+    .map_err(|error| error.to_string())?
+    {
+        return Ok(());
+    }
     clear_persistent();
     let (first, reusable) = with_render_scoped_stamp_batch(first_metrics)?;
     #[cfg(target_os = "macos")]
@@ -155,6 +165,16 @@ fn evict_original_factory_proof() {
 #[cfg(unix)]
 #[test]
 fn replaced_factory_proof_cannot_hit_old_persistent_metrics() -> Result<(), String> {
+    const CHILD_CASE: &str = "KRR_REPLACED_FACTORY_PROOF_CHILD";
+    const CASE_NAME: &str = "markdown::svg_rasterize::text_shaping::line_metrics::persistent::tests::replaced_factory_proof_cannot_hit_old_persistent_metrics";
+    /* WHY: 他テストの並行した追い出しを除き、このテストが起こす世代交代を検証する。 */
+    if !katana_render_support::process::ProcessService::enter_isolated_test_child(
+        CHILD_CASE, CASE_NAME,
+    )
+    .map_err(|error| error.to_string())?
+    {
+        return Ok(());
+    }
     clear_persistent();
     let (first, reusable) = with_render_scoped_stamp_batch(first_metrics)?;
     assert!(reusable);
