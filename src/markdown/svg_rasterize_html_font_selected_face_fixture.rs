@@ -134,8 +134,15 @@ fn write_real_fonts(root: &std::path::Path) -> Result<(PathBuf, PathBuf, PathBuf
         crate::markdown::svg_rasterize::font::BUNDLED_SANS_SERIF_FONT,
     )
     .map_err(|e| e.to_string())?;
-    std::fs::copy("/System/Library/Fonts/Supplemental/Arial.ttf", &b).map_err(|e| e.to_string())?;
-    std::fs::copy("/System/Library/Fonts/Helvetica.ttc", &ttc).map_err(|e| e.to_string())?;
+    /* WHY: 圧縮されたシステム書体の属性をコピーすると、macOSで一時ファイルを読めないことがある。書体のバイト列を通常のファイルへ保存する。 */
+    for (system_font, fixture) in [
+        ("/System/Library/Fonts/Supplemental/Arial.ttf", &b),
+        ("/System/Library/Fonts/Helvetica.ttc", &ttc),
+    ] {
+        std::fs::read(system_font)
+            .and_then(|bytes| std::fs::write(fixture, bytes))
+            .map_err(|error| error.to_string())?;
+    }
     Ok((a, b, ttc))
 }
 
