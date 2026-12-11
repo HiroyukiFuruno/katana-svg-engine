@@ -14,6 +14,14 @@ type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 #[test]
 fn observed_file_change_retries_without_reusing_previous_validated_metrics() -> TestResult<()> {
+    const CHILD_CASE: &str = "KRR_RETRY_PERSISTENT_FILE_CHANGE_CHILD";
+    const CASE_NAME: &str = "markdown::svg_rasterize::text_shaping::line_metrics::persistent::tests::retry_tests::observed_file_change_retries_without_reusing_previous_validated_metrics";
+    /* WHY: 既存の計測値が消える原因を、このテストで起こすファイル変更に限定する。 */
+    if !katana_render_support::process::ProcessService::enter_isolated_test_child(
+        CHILD_CASE, CASE_NAME,
+    )? {
+        return Ok(());
+    }
     let sequence = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
     let path = std::env::temp_dir().join(format!(
         "krr-line-metrics-token-{}-{sequence}.ttf",
