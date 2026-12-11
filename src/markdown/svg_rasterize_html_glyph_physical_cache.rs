@@ -1,3 +1,4 @@
+use super::super::super::native_html_faces;
 use super::super::super::physical_font_face;
 use super::super::super::text_shaping::{FileStamp, harfrust::MappedFontBytes};
 use super::super::{HTML_FONT_MANAGER, HtmlGlyphRasterizer, types::CachedTypeface};
@@ -11,18 +12,22 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
+#[path = "svg_rasterize_html_glyph_native_face_cache.rs"]
+mod native_cache;
 #[path = "svg_rasterize_html_glyph_native_ttc.rs"]
 pub(in crate::markdown::svg_rasterize::html_glyph) mod native_ttc;
+use native_cache::NativeFaceCache;
 
 const PHYSICAL_FACE_CACHE_BYTES: u64 = 32 * 1024 * 1024;
 const PHYSICAL_FACE_OVERHEAD_BYTES: usize = 4096;
-const NATIVE_FACE_CACHE_LIMIT: u64 = 16;
+const NATIVE_FACE_CACHE_LIMIT: usize = 16;
 type PhysicalFaceKey = (String, u32);
 type PhysicalFaceValue = (Option<Typeface>, u32);
 type PhysicalFaceCache = Cache<PhysicalFaceKey, PhysicalFaceValue>;
-type NativeFaceCache = Cache<(PathBuf, FileStamp, u32), Option<Typeface>>;
+type NativeFaceKey = (PathBuf, FileStamp, u32);
 static PHYSICAL_FACES: OnceLock<PhysicalFaceCache> = OnceLock::new();
-static NATIVE_FACES: OnceLock<NativeFaceCache> = OnceLock::new();
+static NATIVE_FACES: NativeFaceCache<NativeFaceKey, Typeface> =
+    NativeFaceCache::new(NATIVE_FACE_CACHE_LIMIT);
 
 fn physical_face_cache() -> &'static PhysicalFaceCache {
     PHYSICAL_FACES.get_or_init(|| {
@@ -65,17 +70,17 @@ impl HtmlGlyphRasterizer<'_> {
     ) -> Option<CachedTypeface> {
         let key = (path.to_owned(), stamp, index);
         /* WHY: URL由来の書体はセッションのmappingを保持しない。データを保持する書体の容量枠と競合させない。 */
-        let native = NATIVE_FACES
-            .get_or_init(|| Cache::new(NATIVE_FACE_CACHE_LIMIT))
-            .get_with(key, || {
-                let face = self.database.face(id)?;
-                native_ttc::selected_typeface(
-                    path,
-                    index,
-                    &face.post_script_name,
-                    bytes.as_ref().as_ref(),
-                )
-            });
+        let native = NATIVE_FACES.get_with(key, || {
+            let face = self.database.face(id)?;
+            let selected = native_html_faces::selected_static_font(face);
+            native_ttc::reuse_selected_typeface(
+                path,
+                index,
+                &face.post_script_name,
+                bytes.as_ref().as_ref(),
+                selected.as_deref(),
+            )
+        });
         native.map(CachedTypeface::ReusableSkia)
     }
 

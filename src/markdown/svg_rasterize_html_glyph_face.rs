@@ -1,10 +1,8 @@
-use super::super::text_shaping::harfrust::{
-    MappedFontBytes, eligible_immutable_system_path, map_immutable_font_data,
-};
+use super::super::text_shaping::harfrust::MappedFontBytes;
 use super::super::text_shaping::{FileStamp, immutable_font_mappings, stamp_path_uncached};
 use super::types::{CachedTypeface, FaceMetadata};
 use super::{CachedFace, HtmlGlyphRasterizer};
-use katana_render_support::resource_bytes::{FontSnapshot, ResourceBytes};
+use katana_render_support::resource_bytes::FontSnapshot;
 use resvg::usvg;
 #[cfg(test)]
 use skia_safe::Data;
@@ -16,6 +14,7 @@ struct FontBytes(Arc<FontSnapshot>);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::markdown::svg_rasterize::text_shaping::harfrust::map_immutable_font_data;
     use resvg::usvg::fontdb::{Database, Source};
 
     #[test]
@@ -75,10 +74,14 @@ impl AsRef<[u8]> for FontBytes {
     }
 }
 
+#[path = "svg_rasterize_html_glyph_immutable_ttc.rs"]
+mod immutable_ttc;
 #[path = "svg_rasterize_html_glyph_face_metadata.rs"]
 mod metadata;
 #[path = "svg_rasterize_html_glyph_physical_cache.rs"]
 pub(super) mod physical_cache;
+#[path = "svg_rasterize_html_glyph_face_snapshot.rs"]
+mod snapshot;
 #[path = "svg_rasterize_html_glyph_system_variable.rs"]
 mod system_variable;
 use metadata::parsed_face_metadata;
@@ -124,6 +127,11 @@ impl HtmlGlyphRasterizer<'_> {
         }
         if let Some((stamp, bytes)) = &registered
             && let Some(typeface) = self.registered_file_face(id, path, index, stamp.clone(), bytes)
+        {
+            return Ok(Some(typeface));
+        }
+        if registered.is_none()
+            && let Some(typeface) = self.native_immutable_ttc_face(id, path, index)
         {
             return Ok(Some(typeface));
         }
@@ -202,52 +210,5 @@ impl HtmlGlyphRasterizer<'_> {
         Ok(Data::new_with_owner(FontBytes(
             self.face_snapshot(id, path, false)?,
         )))
-    }
-
-    fn face_snapshot(
-        &self,
-        id: usvg::fontdb::ID,
-        path: &Path,
-        registered_immutable: bool,
-    ) -> Result<Arc<FontSnapshot>, String> {
-        let snapshot = ResourceBytes::font_snapshot(path, |length| {
-            eligible_immutable_system_path(path, length)
-                .ok()
-                .filter(|eligible| *eligible)?;
-            map_immutable_font_data(path, length).ok()
-        })
-        .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
-        /* WHY: 読み取り専用のシステムスナップショットでは同じパスの内容が変わらない。 */
-        if snapshot.is_immutable_mapping()
-            && (registered_immutable
-                || matches!(
-                    self.database.face_source(id),
-                    Some((usvg::fontdb::Source::File(registered), _)) if registered == path
-                ))
-        {
-            return Ok(snapshot);
-        }
-        self.verify_face_snapshot(id, path, snapshot)
-    }
-
-    fn verify_face_snapshot(
-        &self,
-        id: usvg::fontdb::ID,
-        path: &Path,
-        snapshot: Arc<FontSnapshot>,
-    ) -> Result<Arc<FontSnapshot>, String> {
-        let Some(same_bytes) = self
-            .database
-            .with_face_data(id, |bytes, _| bytes == snapshot.as_ref().as_ref())
-        else {
-            return Err(format!("SVG font face {id:?} data is unavailable"));
-        };
-        if !same_bytes {
-            return Err(format!(
-                "SVG font file {} differs from parsed face",
-                path.display()
-            ));
-        }
-        Ok(snapshot)
     }
 }

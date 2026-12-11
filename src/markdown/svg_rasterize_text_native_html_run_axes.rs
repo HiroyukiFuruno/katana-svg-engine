@@ -1,5 +1,7 @@
 use super::super::super::font::platform_fallback::actual_fallback::NativeHtmlFallback;
 use crate::markdown::svg_rasterize::native_html_faces::OutlineInstance;
+use objc2_core_foundation::CFRetained;
+use objc2_core_text::CTFont;
 use resvg::usvg::FontVariation;
 use resvg::usvg::fontdb::FaceInfo;
 use skrifa::{FontRef, MetadataProvider, Tag, instance::Size};
@@ -9,13 +11,19 @@ const AXIS_TAG_BYTES: usize = 4;
 const APPLE_HYPERVARIATION_OUTLINE: Tag = Tag::from_be_bytes(*b"hvgl");
 const OPTICAL_SIZE_AXIS: Tag = Tag::from_be_bytes(*b"opsz");
 
+pub(super) struct SelectedFontAxes {
+    pub(super) variations: Vec<FontVariation>,
+    pub(super) outline: Option<OutlineInstance>,
+    pub(super) static_font: Option<CFRetained<CTFont>>,
+}
+
 pub(super) fn selected_font_axes(
     selection: NativeHtmlFallback,
     face: &FaceInfo,
     bytes: &[u8],
     index: u32,
     character: char,
-) -> Option<(Vec<FontVariation>, Option<OutlineInstance>)> {
+) -> Option<SelectedFontAxes> {
     let physical = FontRef::from_index(bytes, index).ok()?;
     physical.charmap().map(character)?;
     let selection = if physical.axes().get_by_tag(OPTICAL_SIZE_AXIS).is_some() {
@@ -24,13 +32,23 @@ pub(super) fn selected_font_axes(
         selection
     };
     let variations = variation_coordinates(&physical, &selection.explicit_variations)?;
-    let outline =
-        platform_outline_units(&physical, &variations).map(|units_per_em| OutlineInstance {
-            font: selection.font,
-            variations: variations.clone(),
-            units_per_em,
-        });
-    Some((variations, outline))
+    let (outline, static_font) = match platform_outline_units(&physical, &variations) {
+        Some(units_per_em) => (
+            Some(OutlineInstance {
+                font: selection.font,
+                variations: variations.clone(),
+                units_per_em,
+            }),
+            None,
+        ),
+        None if variations.is_empty() => (None, Some(selection.font)),
+        None => (None, None),
+    };
+    Some(SelectedFontAxes {
+        variations,
+        outline,
+        static_font,
+    })
 }
 
 fn variation_coordinates(

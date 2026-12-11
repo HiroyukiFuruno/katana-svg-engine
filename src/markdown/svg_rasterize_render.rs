@@ -4,6 +4,9 @@ use super::{
 use resvg::usvg;
 use tiny_skia::Pixmap;
 
+#[path = "svg_rasterize_render_rgba_backing.rs"]
+mod rgba_backing;
+
 pub(super) fn wrap_skia_surface<'pixels>(
     info: &skia_safe::ImageInfo,
     pixels: &'pixels mut [u8],
@@ -70,7 +73,9 @@ impl RasterTarget {
         authored_clip_info: &provenance::AuthoredClipInfo,
         text: Option<&dyn composite::TextRasterizer>,
     ) -> Result<Pixmap, SvgRasterizeError> {
-        let Some(mut pixmap) = Pixmap::new(self.width, self.height) else {
+        let Some(mut pixmap) = rgba_backing::take(self.width, self.height)
+            .or_else(|| Pixmap::new(self.width, self.height))
+        else {
             return Err(SvgRasterizeError::RasterizeFailed(
                 "failed to allocate SVG pixmap".to_string(),
             ));

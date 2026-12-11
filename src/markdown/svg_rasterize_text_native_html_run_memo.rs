@@ -132,15 +132,15 @@ impl Memo {
 
 fn selected_face(file: &FileFace, result: NativeHtmlFallback, ch: char) -> Option<SelectedFace> {
     let face = file.database.face(file.id)?;
-    let (variations, outline) = file.with_face_data(|bytes, index| {
+    let axes = file.with_face_data(|bytes, index| {
         axes::selected_font_axes(result, face, bytes, index, ch)
     })??;
-    let alias = native_html_faces::register(face, outline)?;
+    let alias = native_html_faces::register_selected(face, axes.outline, axes.static_font)?;
     Some(SelectedFace {
         database: Arc::clone(&file.database),
         id: file.id,
         alias,
-        variations,
+        variations: axes.variations,
     })
 }
 
