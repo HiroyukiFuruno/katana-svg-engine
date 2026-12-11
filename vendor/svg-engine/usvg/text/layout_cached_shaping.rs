@@ -15,7 +15,6 @@ pub(super) fn prefers_validated_legacy_ascii(
     text: &str,
     small_caps: bool,
     variable_font: impl FnOnce() -> bool,
-    variations: &[FontVariation],
 ) -> bool {
     if text.is_empty()
         || text.len() > MAX_LEGACY_ASCII_RUN_BYTES
@@ -23,10 +22,10 @@ pub(super) fn prefers_validated_legacy_ascii(
             .bytes()
             .all(|byte| byte == b' ' || byte.is_ascii_graphic())
         || small_caps
-        || !variations.is_empty()
     {
         return false;
     }
+    /* WHY: 軸を持たない書体では、CSSが渡すウェイトなどの指定値は字形の可変軸に適用されない。 */
     !variable_font()
 }
 
@@ -113,67 +112,31 @@ pub(super) fn shape(
 #[cfg(test)]
 mod tests {
     use super::{MAX_LEGACY_ASCII_RUN_BYTES, prefers_validated_legacy_ascii};
-    use crate::svg_engine::usvg::FontVariation;
-
     #[test]
     fn accepts_short_ascii_graphic_runs_and_space() {
-        assert!(prefers_validated_legacy_ascii(
-            "AWS 2026",
-            false,
-            || false,
-            &[]
-        ));
+        assert!(prefers_validated_legacy_ascii("AWS 2026", false, || false));
         assert!(prefers_validated_legacy_ascii(
             &"A".repeat(MAX_LEGACY_ASCII_RUN_BYTES),
             false,
             || false,
-            &[]
         ));
     }
 
     #[test]
     fn rejects_empty_non_ascii_control_and_long_runs() {
-        assert!(!prefers_validated_legacy_ascii("", false, || false, &[]));
-        assert!(!prefers_validated_legacy_ascii(
-            "日本語",
-            false,
-            || false,
-            &[]
-        ));
-        assert!(!prefers_validated_legacy_ascii(
-            "A\nB",
-            false,
-            || false,
-            &[]
-        ));
+        assert!(!prefers_validated_legacy_ascii("", false, || false));
+        assert!(!prefers_validated_legacy_ascii("日本語", false, || false));
+        assert!(!prefers_validated_legacy_ascii("A\nB", false, || false));
         assert!(!prefers_validated_legacy_ascii(
             &"A".repeat(MAX_LEGACY_ASCII_RUN_BYTES + 1),
             false,
             || false,
-            &[]
         ));
     }
 
     #[test]
-    fn rejects_small_caps_variable_fonts_and_explicit_axes() {
-        let variations = [FontVariation::new(*b"wght", 400.0)];
-        assert!(!prefers_validated_legacy_ascii(
-            "ASCII",
-            true,
-            || false,
-            &[]
-        ));
-        assert!(!prefers_validated_legacy_ascii(
-            "ASCII",
-            false,
-            || true,
-            &[]
-        ));
-        assert!(!prefers_validated_legacy_ascii(
-            "ASCII",
-            false,
-            || false,
-            &variations
-        ));
+    fn rejects_small_caps_and_fonts_with_actual_variation_axes() {
+        assert!(!prefers_validated_legacy_ascii("ASCII", true, || false));
+        assert!(!prefers_validated_legacy_ascii("ASCII", false, || true));
     }
 }

@@ -90,12 +90,9 @@ fn shape_with_font_ref(
 #[cfg(target_os = "macos")]
 fn try_cached_shape(input: &ShapeInput<'_>) -> Option<Option<Vec<Glyph>>> {
     super::super::font_loader::with_font(input.fontdb, input.font.id, |base| {
-        if super::cached_shaping::prefers_validated_legacy_ascii(
-            input.text,
-            input.small_caps,
-            || !base.axes().is_empty(),
-            input.variations,
-        ) && let Some(glyphs) = shape_default(input)
+        if super::cached_shaping::prefers_validated_legacy_ascii(input.text, input.small_caps, || {
+            !base.axes().is_empty()
+        }) && let Some(glyphs) = shape_default(input)
             && !glyphs.is_empty()
             && !glyphs.iter().any(Glyph::is_missing)
         {
