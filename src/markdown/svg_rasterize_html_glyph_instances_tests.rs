@@ -1,4 +1,4 @@
-use super::{HtmlGlyphRasterizer, InstanceKey, VariableInstance};
+use super::{CachedTypeface, HtmlGlyphRasterizer, InstanceKey, VariableInstance};
 use crate::markdown::svg_rasterize::html_glyph::{Prepared, PreparedSpan, TextRasterizer};
 use resvg::usvg::{
     self, FontVariation, Node, Options, Tree,
@@ -104,6 +104,7 @@ fn immutable_variable_faces_reuse_their_skia_id_across_rasterizers() -> Result<(
     let first_regular = prepared(&first, regular)?;
     let second_regular = prepared(&second, regular)?;
     let second_bold = prepared(&second, bold)?;
+    assert_native_single_face_variable(&first, first_regular.font)?;
     let id = first_regular.typeface.as_skia().unique_id();
     assert_eq!(id, second_regular.typeface.as_skia().unique_id());
     assert_ne!(id, second_bold.typeface.as_skia().unique_id());
@@ -125,15 +126,49 @@ fn registered_variable_faces_reuse_skia_without_retaining_the_session_mapping()
     let mapping = Arc::downgrade(&bytes);
     let tree = variable_tree_with_source(REGULAR_AND_BOLD_SVG, Source::SharedFile(path, bytes))?;
     let regular = text(&tree, "regular")?;
-    let first = prepared(&HtmlGlyphRasterizer::new(tree.fontdb()), regular)?;
-    let second = prepared(&HtmlGlyphRasterizer::new(tree.fontdb()), regular)?;
+    let first_rasterizer = HtmlGlyphRasterizer::new(tree.fontdb());
+    let first = prepared(&first_rasterizer, regular)?;
+    assert_native_single_face_variable(&first_rasterizer, first.font)?;
+    let second_rasterizer = HtmlGlyphRasterizer::new(tree.fontdb());
+    let second = prepared(&second_rasterizer, regular)?;
+    assert_native_single_face_variable(&second_rasterizer, second.font)?;
     assert_eq!(
         first.typeface.as_skia().unique_id(),
         second.typeface.as_skia().unique_id()
     );
     assert_instance_readback(&second, REGULAR_WEIGHT)?;
-    drop((first, second, tree));
+    drop((first, second, first_rasterizer, second_rasterizer));
+    drop(tree);
     assert!(mapping.upgrade().is_none());
+    Ok(())
+}
+
+fn assert_native_single_face_variable(
+    rasterizer: &HtmlGlyphRasterizer<'_>,
+    id: ID,
+) -> Result<(), String> {
+    match rasterizer.variable_faces.borrow().bases.get(&id) {
+        Some(CachedTypeface::NativeSingleFaceVariable(_)) => Ok(()),
+        Some(_) => Err("SFNS variable base did not use the native single face".into()),
+        None => Err("SFNS variable base was not cached".into()),
+    }
+}
+
+#[test]
+fn unrelated_variable_path_uses_the_original_file_fallback() -> Result<(), String> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/svg-engine-fixtures/upstream/resvg/tests/fonts/RobotoFlex.subset.ttf");
+    let tree = variable_tree_with_source(REGULAR_AND_BOLD_SVG, Source::File(path))?;
+    let rasterizer = HtmlGlyphRasterizer::new(tree.fontdb());
+    let regular = prepared(&rasterizer, text(&tree, "regular")?)?;
+    let base = rasterizer
+        .variable_faces
+        .borrow()
+        .bases
+        .get(&regular.font)
+        .cloned()
+        .ok_or("unrelated variable base was not cached")?;
+    assert!(!matches!(base, CachedTypeface::NativeSingleFaceVariable(_)));
     Ok(())
 }
 

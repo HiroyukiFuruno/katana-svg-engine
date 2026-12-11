@@ -7,7 +7,7 @@ use std::{collections::HashMap, path::PathBuf, rc::Rc, sync::OnceLock};
 
 #[path = "svg_rasterize_html_glyph_instance_typeface.rs"]
 mod typeface;
-use typeface::instantiate;
+use typeface::{instantiate, instantiate_native_single_face};
 
 const SHARED_INSTANCE_LIMIT: u64 = 32;
 type AxisKey = Vec<(skrifa::Tag, u32)>;
@@ -27,7 +27,12 @@ fn instantiate_verified(
     requested: &InstanceKey,
 ) -> Result<AppliedTypeface, String> {
     let build = || {
-        let (typeface, applied) = instantiate(base.as_skia(), design)?;
+        let (typeface, applied) = match base {
+            CachedTypeface::NativeSingleFaceVariable(typeface) => {
+                instantiate_native_single_face(typeface, design)?
+            }
+            _ => instantiate(base.as_skia(), design)?,
+        };
         /* WHY: 実Typefaceが適用した全axisを照合してから、描画とcacheへ渡す。 */
         if InstanceKey::new(requested.font, &applied)? != *requested {
             return Err(format!(
@@ -37,11 +42,11 @@ fn instantiate_verified(
         }
         Ok((typeface, applied))
     };
-    let CachedTypeface::ReusableSkia(base) = base else {
+    let Some(id) = base.reusable_id() else {
         return build();
     };
     /* WHY: 同じ物理書体と変化軸に別のSkia IDを振ると、同じ字形のcacheが増える。 */
-    let key = (base.unique_id(), requested.axes.clone());
+    let key = (id, requested.axes.clone());
     SHARED_INSTANCES
         .get_or_init(|| SharedCache::new(SHARED_INSTANCE_LIMIT))
         .try_get_with(key, build)

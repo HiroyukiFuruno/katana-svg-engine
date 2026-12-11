@@ -8,6 +8,22 @@ pub(super) fn instantiate(
     base: &Typeface,
     design: &[FontVariation],
 ) -> Result<(Typeface, Vec<FontVariation>), String> {
+    instantiate_at_index(base, design, physical_collection_index(base)?)
+}
+
+pub(super) fn instantiate_native_single_face(
+    base: &Typeface,
+    design: &[FontVariation],
+) -> Result<(Typeface, Vec<FontVariation>), String> {
+    /* WHY: CoreText由来の書体はSkiaのファイルデータを持たない。検証済みの単一faceだけindex 0を使う。 */
+    instantiate_at_index(base, design, 0)
+}
+
+fn instantiate_at_index(
+    base: &Typeface,
+    design: &[FontVariation],
+    index: usize,
+) -> Result<(Typeface, Vec<FontVariation>), String> {
     let coordinates = design
         .iter()
         .map(|axis| Coordinate {
@@ -16,7 +32,7 @@ pub(super) fn instantiate(
         })
         .collect::<Vec<_>>();
     let mut arguments = FontArguments::new();
-    arguments.set_collection_index(physical_collection_index(base)?);
+    arguments.set_collection_index(index);
     let arguments = arguments.set_variation_design_position(VariationPosition {
         coordinates: &coordinates,
     });

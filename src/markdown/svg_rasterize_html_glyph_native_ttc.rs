@@ -1,12 +1,18 @@
 use crate::markdown::svg_rasterize::coretext_descriptor::{descriptor_name, descriptor_path};
 use objc2_core_foundation::{CFArray, CFRetained, CFURL};
-use objc2_core_text::{CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL};
+use objc2_core_text::{
+    CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorsFromURL, CTFontUIFontType,
+};
 use rustybuzz::ttf_parser::{self, Face, Tag};
 use skia_safe::Typeface;
 use std::path::Path;
 
 const TYPEFACE_SIZE: f64 = 16.0;
 const NAME_TAG: [u8; 4] = *b"name";
+pub(in crate::markdown::svg_rasterize::html_glyph) const SYSTEM_VARIABLE_FILE: &str =
+    "/System/Library/Fonts/SFNS.ttf";
+pub(in crate::markdown::svg_rasterize::html_glyph) const SYSTEM_VARIABLE_NAME: &str =
+    ".SFNS-Regular";
 
 pub(in crate::markdown::svg_rasterize::html_glyph) fn typeface(
     path: &Path,
@@ -35,11 +41,42 @@ pub(in crate::markdown::svg_rasterize::html_glyph) fn selected_typeface(
         return None;
     }
     let font = font_from_url(path, name)?;
-    if !matches_physical_font(&font, path, name)? {
+    verified_skia_typeface(&font, path, name, name_table, &face)
+}
+
+pub(in crate::markdown::svg_rasterize::html_glyph) fn system_variable_typeface(
+    path: &Path,
+    name: &str,
+    bytes: &[u8],
+) -> Option<Typeface> {
+    if path != Path::new(SYSTEM_VARIABLE_FILE)
+        || name != SYSTEM_VARIABLE_NAME
+        || bytes.starts_with(b"ttcf")
+    {
+        return None;
+    }
+    let face = Face::parse(bytes, 0).ok()?;
+    face.raw_face().table(Tag::from_bytes(b"fvar"))?;
+    let name_table = face.raw_face().table(Tag::from_bytes(&NAME_TAG))?;
+    /* WHY: URLから開き直さず、システムUIの既存の物理書体を使う。 */
+    let font =
+        unsafe { CTFont::new_ui_font_for_language(CTFontUIFontType::System, TYPEFACE_SIZE, None) }?;
+    let typeface = verified_skia_typeface(&font, path, name, name_table, &face)?;
+    (!typeface.variation_design_position()?.is_empty()).then_some(typeface)
+}
+
+fn verified_skia_typeface(
+    font: &CTFont,
+    path: &Path,
+    name: &str,
+    name_table: &[u8],
+    face: &Face<'_>,
+) -> Option<Typeface> {
+    if !matches_physical_font(font, path, name)? {
         return None;
     }
     /* SAFETY: CoreTextが返した有効な参照を渡し、Skiaが保持する。 */
-    let typeface = unsafe { Typeface::from_ct_font(CFRetained::as_ptr(&font).as_ptr().cast()) }?;
+    let typeface = unsafe { Typeface::from_ct_font(std::ptr::from_ref(font).cast()) }?;
     let actual = typeface.copy_table_data(u32::from_be_bytes(NAME_TAG))?;
     (actual.as_bytes() == name_table
         && typeface.count_glyphs() == usize::from(face.number_of_glyphs())
