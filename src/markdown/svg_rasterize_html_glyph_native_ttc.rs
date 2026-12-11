@@ -17,6 +17,15 @@ pub(in crate::markdown::svg_rasterize::html_glyph) fn typeface(
     if index == 0 || !name.starts_with(".HiraKakuInterface-") {
         return None;
     }
+    selected_typeface(path, index, name, bytes)
+}
+
+pub(in crate::markdown::svg_rasterize::html_glyph) fn selected_typeface(
+    path: &Path,
+    index: u32,
+    name: &str,
+    bytes: &[u8],
+) -> Option<Typeface> {
     let face = Face::parse(bytes, index).ok()?;
     if face.raw_face().table(Tag::from_bytes(b"fvar")).is_some() {
         return None;
@@ -39,7 +48,12 @@ pub(in crate::markdown::svg_rasterize::html_glyph) fn typeface(
 }
 
 fn unique_name_table(bytes: &[u8], index: u32, name: &[u8]) -> Option<bool> {
-    for other in (0..ttf_parser::fonts_in_collection(bytes)?).filter(|&other| other != index) {
+    let count = if bytes.starts_with(b"ttcf") {
+        ttf_parser::fonts_in_collection(bytes)?
+    } else {
+        1
+    };
+    for other in (0..count).filter(|&other| other != index) {
         let face = Face::parse(bytes, other).ok()?;
         if face.raw_face().table(Tag::from_bytes(&NAME_TAG))? == name {
             return Some(false);

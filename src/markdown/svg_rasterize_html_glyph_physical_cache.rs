@@ -1,4 +1,5 @@
 use super::super::super::physical_font_face;
+use super::super::super::text_shaping::{FileStamp, harfrust::MappedFontBytes};
 use super::super::{HTML_FONT_MANAGER, HtmlGlyphRasterizer, types::CachedTypeface};
 use super::FontBytes;
 use katana_render_support::resource_bytes::FontSnapshot;
@@ -6,7 +7,7 @@ use moka::sync::Cache;
 use resvg::usvg::fontdb::ID;
 use skia_safe::{Data, Typeface};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, OnceLock},
 };
 
@@ -15,10 +16,13 @@ pub(in crate::markdown::svg_rasterize::html_glyph) mod native_ttc;
 
 const PHYSICAL_FACE_CACHE_BYTES: u64 = 32 * 1024 * 1024;
 const PHYSICAL_FACE_OVERHEAD_BYTES: usize = 4096;
+const NATIVE_FACE_CACHE_LIMIT: u64 = 16;
 type PhysicalFaceKey = (String, u32);
 type PhysicalFaceValue = (Option<Typeface>, u32);
 type PhysicalFaceCache = Cache<PhysicalFaceKey, PhysicalFaceValue>;
+type NativeFaceCache = Cache<(PathBuf, FileStamp, u32), Option<Typeface>>;
 static PHYSICAL_FACES: OnceLock<PhysicalFaceCache> = OnceLock::new();
+static NATIVE_FACES: OnceLock<NativeFaceCache> = OnceLock::new();
 
 fn physical_face_cache() -> &'static PhysicalFaceCache {
     PHYSICAL_FACES.get_or_init(|| {
@@ -37,21 +41,47 @@ impl HtmlGlyphRasterizer<'_> {
         index: u32,
         snapshot: Arc<FontSnapshot>,
     ) -> Result<Option<CachedTypeface>, String> {
-        self.cached_backend_face(snapshot.cache_key(), index, || {
-            let native = snapshot
-                .is_immutable_mapping()
-                .then(|| {
-                    let face = self.database.face(id)?;
-                    native_ttc::typeface(
-                        path,
-                        index,
-                        &face.post_script_name,
-                        snapshot.as_ref().as_ref(),
-                    )
-                })
+        let immutable = snapshot.is_immutable_mapping();
+        let face = self.cached_backend_face(snapshot.cache_key(), index, || {
+            let native = immutable
+                .then(|| self.native_typeface(id, path, index, snapshot.as_ref().as_ref()))
                 .flatten();
             (Data::new_with_owner(FontBytes(snapshot)), native)
-        })
+        })?;
+        Ok(face.map(if immutable {
+            CachedTypeface::ReusableSkia
+        } else {
+            CachedTypeface::Skia
+        }))
+    }
+
+    pub(super) fn registered_file_face(
+        &self,
+        id: ID,
+        path: &Path,
+        index: u32,
+        stamp: FileStamp,
+        bytes: &MappedFontBytes,
+    ) -> Option<CachedTypeface> {
+        let key = (path.to_owned(), stamp, index);
+        /* WHY: URL由来の書体はセッションのmappingを保持しない。データを保持する書体の容量枠と競合させない。 */
+        let native = NATIVE_FACES
+            .get_or_init(|| Cache::new(NATIVE_FACE_CACHE_LIMIT))
+            .get_with(key, || {
+                let face = self.database.face(id)?;
+                native_ttc::selected_typeface(
+                    path,
+                    index,
+                    &face.post_script_name,
+                    bytes.as_ref().as_ref(),
+                )
+            });
+        native.map(CachedTypeface::ReusableSkia)
+    }
+
+    fn native_typeface(&self, id: ID, path: &Path, index: u32, bytes: &[u8]) -> Option<Typeface> {
+        let face = self.database.face(id)?;
+        native_ttc::typeface(path, index, &face.post_script_name, bytes)
     }
 
     pub(super) fn cached_backend_face(
@@ -59,7 +89,7 @@ impl HtmlGlyphRasterizer<'_> {
         digest: String,
         index: u32,
         source: impl FnOnce() -> (Data, Option<Typeface>),
-    ) -> Result<Option<CachedTypeface>, String> {
+    ) -> Result<Option<Typeface>, String> {
         let result = physical_face_cache()
             .try_get_with((digest, index), || self.load_backend_face(index, source()));
         cached_face_result(result)
@@ -88,9 +118,9 @@ impl HtmlGlyphRasterizer<'_> {
 
 fn cached_face_result(
     result: Result<PhysicalFaceValue, Arc<String>>,
-) -> Result<Option<CachedTypeface>, String> {
+) -> Result<Option<Typeface>, String> {
     let (typeface, _) = result.map_err(|error| error.to_string())?;
-    Ok(typeface.map(CachedTypeface::Skia))
+    Ok(typeface)
 }
 
 #[cfg(test)]

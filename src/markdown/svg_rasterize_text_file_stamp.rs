@@ -2,7 +2,7 @@
 use std::os::unix::fs::MetadataExt;
 use std::{fs::Metadata, path::Path, time::SystemTime};
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub(in crate::markdown::svg_rasterize) struct FileStamp {
     len: u64,
     modified: Option<SystemTime>,

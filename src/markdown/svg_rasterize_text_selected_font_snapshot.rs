@@ -1,7 +1,5 @@
 use super::super::super::super::font::{stamp_open_font_file, stamp_path_uncached};
-use super::super::super::super::harfrust::{
-    eligible_immutable_system_path, map_immutable_font_data,
-};
+use super::super::super::super::harfrust::map_immutable_font_data;
 use super::{FileFace, FileStamp, MAPPED_FONT_SESSION_BYTES, MappedFontBytes, mapping_pool};
 use resvg::usvg::fontdb::Source;
 use std::{
@@ -46,7 +44,7 @@ pub(super) fn map_source(
     remaining: u64,
 ) -> Option<MappedFontBytes> {
     let length = std::fs::metadata(path).ok()?.len();
-    if length > remaining || !eligible_immutable_system_path(path, length).ok()? {
+    if length > remaining {
         return None;
     }
     let bytes = mapping_pool::acquire(path, stamp, length)?;

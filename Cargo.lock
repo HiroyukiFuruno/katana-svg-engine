@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "katana-diagram-bridge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cssparser",
  "cssparser-color",
@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "katana-svg-engine"
-version = "0.4.26"
+version = "0.4.27"
 dependencies = [
  "base64",
  "bytemuck",

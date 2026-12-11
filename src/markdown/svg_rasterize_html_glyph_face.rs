@@ -1,6 +1,7 @@
 use super::super::text_shaping::harfrust::{
-    eligible_immutable_system_path, map_immutable_font_data,
+    MappedFontBytes, eligible_immutable_system_path, map_immutable_font_data,
 };
+use super::super::text_shaping::{FileStamp, immutable_font_mappings, stamp_path_uncached};
 use super::types::{CachedTypeface, FaceMetadata};
 use super::{CachedFace, HtmlGlyphRasterizer};
 use katana_render_support::resource_bytes::{FontSnapshot, ResourceBytes};
@@ -11,6 +12,62 @@ use skia_safe::Data;
 use std::{path::Path, sync::Arc};
 
 struct FontBytes(Arc<FontSnapshot>);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use resvg::usvg::fontdb::{Database, Source};
+
+    #[test]
+    fn glyphs_reuse_only_the_registered_immutable_mapping() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let path = Path::new("/System/Library/Fonts/ヒラギノ明朝 ProN.ttc").canonicalize()?;
+        let stamp = stamp_path_uncached(&path).map_err(|_| "system font stamp unavailable")?;
+        let length = stamp.file_length();
+        let from_selection = immutable_font_mappings::acquire(&path, &stamp, length)
+            .ok_or("selected system font mapping unavailable")?;
+        let other_mapping = map_immutable_font_data(&path, length)?;
+        let mut database = Database::new();
+        let ids =
+            database.load_font_source(Source::SharedFile(path.clone(), from_selection.clone()));
+        let registered = *ids.first().ok_or("selected font face unavailable")?;
+        let index = database
+            .face(registered)
+            .ok_or("selected font face missing")?
+            .index;
+        let ids = database.load_font_source(Source::SharedFile(path.clone(), other_mapping));
+        let unregistered = *ids.first().ok_or("independent font face unavailable")?;
+
+        let rasterizer = HtmlGlyphRasterizer::new(&database);
+        let (_, reused) = rasterizer
+            .registered_immutable_mapping(registered, &path, index)
+            .ok_or("glyphs did not reuse selected font mapping")?;
+        assert!(Arc::ptr_eq(&reused, &from_selection));
+        assert!(
+            rasterizer
+                .registered_immutable_mapping(unregistered, &path, index)
+                .is_none()
+        );
+        let first = rasterizer
+            .ensure_face(registered)?
+            .ok_or("native face missing")?;
+        let second = HtmlGlyphRasterizer::new(&database)
+            .ensure_face(registered)?
+            .ok_or("cached native face missing")?;
+        assert_eq!(
+            first.typeface.as_skia().unique_id(),
+            second.typeface.as_skia().unique_id()
+        );
+        let mapping = Arc::downgrade(&reused);
+        drop((first, second));
+        drop(rasterizer);
+        drop(reused);
+        drop(from_selection);
+        drop(database);
+        assert!(mapping.upgrade().is_none());
+        Ok(())
+    }
+}
 
 impl AsRef<[u8]> for FontBytes {
     fn as_ref(&self) -> &[u8] {
@@ -59,8 +116,33 @@ impl HtmlGlyphRasterizer<'_> {
         path: &Path,
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
-        let snapshot = self.face_snapshot(id, path)?;
+        let registered = self.registered_immutable_mapping(id, path, index);
+        if let Some((stamp, bytes)) = &registered
+            && let Some(typeface) = self.registered_file_face(id, path, index, stamp.clone(), bytes)
+        {
+            return Ok(Some(typeface));
+        }
+        let snapshot = self.face_snapshot(id, path, registered.is_some())?;
         self.cached_file_face(id, path, index, snapshot)
+    }
+
+    fn registered_immutable_mapping(
+        &self,
+        id: usvg::fontdb::ID,
+        path: &Path,
+        index: u32,
+    ) -> Option<(FileStamp, MappedFontBytes)> {
+        let (usvg::fontdb::Source::SharedFile(registered, bytes), face_index) =
+            self.database.face_source(id)?
+        else {
+            return None;
+        };
+        if registered != path || face_index != index {
+            return None;
+        }
+        let stamp = stamp_path_uncached(path).ok()?;
+        /* WHY: 選択時に検証した読み取り専用mappingを使い、TTC全体の再読み込みを避ける。 */
+        immutable_font_mappings::contains(path, &stamp, &bytes).then_some((stamp, bytes))
     }
 
     #[cfg(test)]
@@ -75,6 +157,7 @@ impl HtmlGlyphRasterizer<'_> {
             .map(|byte| format!("{byte:02x}"))
             .collect();
         self.cached_backend_face(digest, index, || (data.clone(), None))
+            .map(|face| face.map(CachedTypeface::Skia))
     }
 
     pub(super) fn face_file(
@@ -112,7 +195,7 @@ impl HtmlGlyphRasterizer<'_> {
     #[cfg(test)]
     pub(super) fn map_face_data(&self, id: usvg::fontdb::ID, path: &Path) -> Result<Data, String> {
         Ok(Data::new_with_owner(FontBytes(
-            self.face_snapshot(id, path)?,
+            self.face_snapshot(id, path, false)?,
         )))
     }
 
@@ -120,6 +203,7 @@ impl HtmlGlyphRasterizer<'_> {
         &self,
         id: usvg::fontdb::ID,
         path: &Path,
+        registered_immutable: bool,
     ) -> Result<Arc<FontSnapshot>, String> {
         let snapshot = ResourceBytes::font_snapshot(path, |length| {
             eligible_immutable_system_path(path, length)
@@ -130,10 +214,11 @@ impl HtmlGlyphRasterizer<'_> {
         .map_err(|_| format!("SVG font file {} cannot be mapped", path.display()))?;
         /* WHY: 読み取り専用のシステムスナップショットでは同じパスの内容が変わらない。 */
         if snapshot.is_immutable_mapping()
-            && matches!(
-                self.database.face_source(id),
-                Some((usvg::fontdb::Source::File(registered), _)) if registered == path
-            )
+            && (registered_immutable
+                || matches!(
+                    self.database.face_source(id),
+                    Some((usvg::fontdb::Source::File(registered), _)) if registered == path
+                ))
         {
             return Ok(snapshot);
         }

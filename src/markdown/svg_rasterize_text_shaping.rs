@@ -4,6 +4,9 @@ pub(super) use super::font_file_fixture;
 #[cfg(target_os = "macos")]
 pub(super) use font::{FileStamp, observe_path_stamp, stamp_path_uncached};
 #[cfg(target_os = "macos")]
+#[path = "svg_rasterize_text_native_html_mapping_pool.rs"]
+pub(super) mod immutable_font_mappings;
+#[cfg(target_os = "macos")]
 #[path = "svg_rasterize_text_known_admission_bridge.rs"]
 mod known_admission;
 #[cfg(target_os = "macos")]
