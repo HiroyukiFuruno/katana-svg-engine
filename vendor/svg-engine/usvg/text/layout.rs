@@ -17,6 +17,9 @@ use svg_harfrust::ShapeOptions;
 #[cfg(target_os = "macos")]
 #[path = "layout_cached_shaping.rs"]
 mod cached_shaping;
+#[path = "layout_font_dispatch.rs"]
+mod font_dispatch;
+use font_dispatch::shape_text_with_font;
 
 use tiny_skia_path::{NonZeroRect, Transform};
 use unicode_script::UnicodeScript;
@@ -1269,8 +1272,14 @@ fn glyphs_to_clusters(
     glyphs: &[Glyph],
     writing_mode: WritingMode,
 ) -> Vec<GlyphCluster> {
-    let has_letter_spacing = chunk.spans.iter().any(|span| !span.letter_spacing.approx_zero_ulps(4));
-    let has_word_spacing = chunk.spans.iter().any(|span| !span.word_spacing.approx_zero_ulps(4));
+    let has_letter_spacing = chunk
+        .spans
+        .iter()
+        .any(|span| !span.letter_spacing.approx_zero_ulps(4));
+    let has_word_spacing = chunk
+        .spans
+        .iter()
+        .any(|span| !span.word_spacing.approx_zero_ulps(4));
     // 字形クラスタの生成と間隔調整で同じspanを使う。末尾は生成可能なクラスタで判定する。
     let mut selected = GlyphClusters::new(glyphs)
         .filter_map(|(range, offset)| chunk_span_at(chunk, offset).map(|span| (range, span)))
@@ -1617,8 +1626,8 @@ fn resolved_font_identity(
     metrics: &skrifa::metrics::Metrics,
 ) -> Option<(NonZeroU16, bool)> {
     /* WHY: ttf-parserと同じunitsPerEm範囲を維持する。 */
-    let units_per_em =
-        NonZeroU16::new(metrics.units_per_em).filter(|value| (16..=16384).contains(&value.get()))?;
+    let units_per_em = NonZeroU16::new(metrics.units_per_em)
+        .filter(|value| (16..=16384).contains(&value.get()))?;
     /* WHY: opszの有無は同じfaceで既に取得したSkrifa metadataから保持する。 */
     let has_optical_sizing_axis = font
         .axes()
@@ -1829,56 +1838,6 @@ fn replace_missing_clusters(glyphs: &mut [Glyph], fallback_glyphs: &[Glyph]) {
     }
 }
 
-/// Converts a text into a list of glyph IDs.
-///
-/// This function will do the BIDI reordering and text shaping.
-fn shape_text_with_font(
-    text: &str,
-    font: Arc<ResolvedFont>,
-    small_caps: bool,
-    apply_kerning: bool,
-    variations: &[crate::svg_engine::usvg::FontVariation],
-    font_size: f32,
-    font_optical_sizing: crate::svg_engine::usvg::FontOpticalSizing,
-    fontdb: &fontdb::Database,
-) -> Option<Vec<Glyph>> {
-    #[cfg(target_os = "macos")]
-    if let Some(shaped) = super::font_loader::with_font(fontdb, font.id, |base| {
-        cached_shaping::shape(
-            base, text, &font, small_caps, apply_kerning, variations, font_size,
-            font_optical_sizing,
-        )
-    }) {
-        return shaped;
-    }
-
-    fontdb.with_face_data(font.id, |font_data, face_index| -> Option<Vec<Glyph>> {
-        use svg_harfrust::{ShaperData, ShaperInstance};
-
-        let hr_font = svg_harfrust::FontRef::from_index(font_data, face_index).ok()?;
-
-        let variations = shaping_variations(variations, &font, font_size, font_optical_sizing);
-
-        let bidi_info = unicode_bidi::BidiInfo::new(text, Some(unicode_bidi::Level::ltr()));
-        let paragraph = &bidi_info.paragraphs[0];
-
-        // A shaper instance is only needed to apply variations.
-        let instance_data = (!variations.is_empty())
-            .then(|| ShaperInstance::from_variations(&hr_font, &variations));
-        let shaper_data = ShaperData::new(&hr_font);
-        let shaper = shaper_data
-            .shaper(&hr_font)
-            .instance(instance_data.as_ref())
-            .build();
-
-        let features = shaping_features(small_caps, apply_kerning);
-
-        Some(shape_visual_runs(
-            text, &font, &shaper, &features, font_size, &bidi_info, paragraph,
-        ))
-    })?
-}
-
 fn shape_visual_runs(
     text: &str,
     font: &Arc<ResolvedFont>,
@@ -1949,17 +1908,25 @@ fn append_shaped_glyphs(
 ) {
     let positions = output.glyph_positions();
     let infos = output.glyph_infos();
-    append_glyph_records(output.len(), sub_text, run_start, ltr, font, glyphs, |index| {
-        let info = infos.get(index)?;
-        let position = positions.get(index)?;
-        Some(GlyphRecord {
-            id: info.glyph_id,
-            cluster: info.cluster as usize,
-            dx: position.x_offset,
-            dy: position.y_offset,
-            width: position.x_advance,
-        })
-    });
+    append_glyph_records(
+        output.len(),
+        sub_text,
+        run_start,
+        ltr,
+        font,
+        glyphs,
+        |index| {
+            let info = infos.get(index)?;
+            let position = positions.get(index)?;
+            Some(GlyphRecord {
+                id: info.glyph_id,
+                cluster: info.cluster as usize,
+                dx: position.x_offset,
+                dy: position.y_offset,
+                width: position.x_advance,
+            })
+        },
+    );
 }
 
 struct GlyphRecord {
