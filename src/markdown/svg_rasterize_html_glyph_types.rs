@@ -1,16 +1,28 @@
 use resvg::usvg;
-use skia_safe::Typeface;
+use skia_safe::{Typeface, typeface::TypefaceId};
 
 #[derive(Clone)]
 pub(super) enum CachedTypeface {
     Skia(Typeface),
     ReusableSkia(Typeface),
+    NativeSingleFaceVariable(Typeface),
 }
 
 impl CachedTypeface {
     pub(super) fn as_skia(&self) -> &Typeface {
         match self {
-            Self::Skia(typeface) | Self::ReusableSkia(typeface) => typeface,
+            Self::Skia(typeface)
+            | Self::ReusableSkia(typeface)
+            | Self::NativeSingleFaceVariable(typeface) => typeface,
+        }
+    }
+
+    pub(super) fn reusable_id(&self) -> Option<TypefaceId> {
+        match self {
+            Self::Skia(_) => None,
+            Self::ReusableSkia(typeface) | Self::NativeSingleFaceVariable(typeface) => {
+                Some(typeface.unique_id())
+            }
         }
     }
 }

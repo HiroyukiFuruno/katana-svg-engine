@@ -79,6 +79,8 @@ impl AsRef<[u8]> for FontBytes {
 mod metadata;
 #[path = "svg_rasterize_html_glyph_physical_cache.rs"]
 pub(super) mod physical_cache;
+#[path = "svg_rasterize_html_glyph_system_variable.rs"]
+mod system_variable;
 use metadata::parsed_face_metadata;
 
 impl HtmlGlyphRasterizer<'_> {
@@ -117,6 +119,9 @@ impl HtmlGlyphRasterizer<'_> {
         index: u32,
     ) -> Result<Option<CachedTypeface>, String> {
         let registered = self.registered_immutable_mapping(id, path, index);
+        if let Some(typeface) = self.system_variable_face(id, path, index, registered.as_ref()) {
+            return Ok(Some(typeface));
+        }
         if let Some((stamp, bytes)) = &registered
             && let Some(typeface) = self.registered_file_face(id, path, index, stamp.clone(), bytes)
         {
