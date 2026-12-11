@@ -4,6 +4,10 @@ use objc2_core_foundation::{CFRetained, CFString};
 use objc2_core_text::{CTFont, CTFontUIFontType};
 use resvg::usvg::fontdb::{Database, ID};
 
+#[path = "svg_rasterize_text_coretext_physical_cascade.rs"]
+mod physical_cascade;
+use physical_cascade::PhysicalCascade;
+
 const NORMAL_FONT_WEIGHT: u16 = 400;
 
 pub(in crate::markdown::svg_rasterize) enum NativeHtmlFallbackBase<'a> {
@@ -14,6 +18,7 @@ pub(in crate::markdown::svg_rasterize) enum NativeHtmlFallbackBase<'a> {
 pub(in crate::markdown::svg_rasterize) struct NativeHtmlFallbackQuery {
     base: CFRetained<CTFont>,
     language: Option<CFRetained<CFString>>,
+    physical_cascade: Option<PhysicalCascade>,
 }
 
 impl NativeHtmlFallbackQuery {
@@ -23,19 +28,31 @@ impl NativeHtmlFallbackQuery {
         weight: u16,
         effective_lang: Option<&str>,
     ) -> Option<Self> {
-        let language = effective_lang
-            .filter(|value| !value.is_empty())
-            .map(CFString::from_str);
+        let effective_lang = effective_lang.filter(|value| !value.is_empty());
+        let language = effective_lang.map(CFString::from_str);
+        let file_backed = matches!(base, NativeHtmlFallbackBase::FileBackedSelectedFace { .. });
         let base = native_html_base_font(base, size, weight, language.as_deref())?;
-        Some(Self { base, language })
+        let physical_cascade = file_backed
+            .then(|| PhysicalCascade::for_base(&base, effective_lang))
+            .flatten();
+        Some(Self {
+            base,
+            language,
+            physical_cascade,
+        })
     }
 
     pub(in crate::markdown::svg_rasterize) fn select(
         &self,
         character: char,
     ) -> Option<NativeHtmlFallback> {
-        let font =
-            fallback_for_string_with_language(&self.base, character, self.language.as_deref());
+        let font = self
+            .physical_cascade
+            .as_ref()
+            .and_then(|cascade| cascade.select(&self.base, character))
+            .unwrap_or_else(|| {
+                fallback_for_string_with_language(&self.base, character, self.language.as_deref())
+            });
         Some(NativeHtmlFallback {
             explicit_variations: explicit_variations(&font)?,
             font,
