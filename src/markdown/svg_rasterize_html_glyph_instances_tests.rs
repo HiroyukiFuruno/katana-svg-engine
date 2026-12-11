@@ -86,6 +86,16 @@ fn axis(instance: &VariableInstance, tag: Tag) -> Result<f32, String> {
 
 #[test]
 fn immutable_variable_faces_reuse_their_skia_id_across_rasterizers() -> Result<(), String> {
+    const CHILD_CASE: &str = "KRR_IMMUTABLE_VARIABLE_FACE_REUSE_CHILD";
+    const CASE_NAME: &str = "markdown::svg_rasterize::html_glyph::instances::tests::immutable_variable_faces_reuse_their_skia_id_across_rasterizers";
+    /* WHY: 並列テストによる共有キャッシュの追い出しを分離し、保持中の書体の再利用を検証する。 */
+    if !katana_render_support::process::ProcessService::enter_isolated_test_child(
+        CHILD_CASE, CASE_NAME,
+    )
+    .map_err(|error| error.to_string())?
+    {
+        return Ok(());
+    }
     let tree = variable_tree(REGULAR_AND_BOLD_SVG)?;
     let first = HtmlGlyphRasterizer::new(tree.fontdb());
     let second = HtmlGlyphRasterizer::new(tree.fontdb());
