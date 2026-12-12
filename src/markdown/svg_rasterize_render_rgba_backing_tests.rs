@@ -155,8 +155,10 @@ fn preserving_backing_does_not_resize_published_bytes_as_preflight() {
     assert_eq!(retained, Some(vec![0xa5; 12]));
 }
 
-#[test]
-fn preserving_backing_retains_pixels_on_mismatched_prepared_dimensions() {
+#[rstest::rstest]
+#[case::different_size((3, 3))]
+#[case::zero_width((0, 3))]
+fn preserving_backing_retains_pixels_on_incompatible_dimensions(#[case] viewport: (u32, u32)) {
     let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="1" height="1" fill="red"/></svg>"#;
     let original = vec![0x5a; 36];
     let pointer = original.as_ptr();
@@ -165,10 +167,13 @@ fn preserving_backing_retains_pixels_on_mismatched_prepared_dimensions() {
         1.0,
         &super::GeneratedClipProvenance::default(),
         &super::GeneratedHtmlTextProvenance::default(),
-        (3, 3),
+        viewport,
         original,
     );
-    assert!(result.is_ok());
+    assert_eq!(
+        result.map(|raster| (raster.width, raster.height)).ok(),
+        Some((2, 2))
+    );
     assert_eq!(retained.as_ref().map(|bytes| bytes.as_ptr()), Some(pointer));
     assert_eq!(retained, Some(vec![0x5a; 36]));
 }
