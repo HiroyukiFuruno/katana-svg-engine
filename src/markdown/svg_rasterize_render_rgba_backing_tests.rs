@@ -93,3 +93,87 @@ fn reusable_html_raster_keeps_the_same_pixels_and_reuses_storage() -> Result<(),
     assert_eq!((observed.width, observed.height), (2, 2));
     Ok(())
 }
+
+#[test]
+fn preserving_backing_retains_published_pixels_on_parse_failure() {
+    let original = vec![0xa5; 16];
+    let pointer = original.as_ptr();
+    let (result, retained) = super::SvgRasterizeOps::rasterize_html_svg_preserving_backing(
+        "<invalid>",
+        1.0,
+        &super::GeneratedClipProvenance::default(),
+        &super::GeneratedHtmlTextProvenance::default(),
+        (2, 2),
+        original,
+    );
+    assert!(result.is_err());
+    assert_eq!(retained.as_ref().map(|bytes| bytes.as_ptr()), Some(pointer));
+    assert_eq!(retained, Some(vec![0xa5; 16]));
+}
+
+#[test]
+fn preserving_backing_commits_infallible_render_byte_for_byte() -> Result<(), String> {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="1" height="1" fill="red"/></svg>"#;
+    let tree =
+        resvg::usvg::Tree::from_str(svg, &Default::default()).map_err(|error| error.to_string())?;
+    let raster = super::super::RasterTarget::new(tree.size(), 1.0);
+    let provenance = super::GeneratedClipProvenance::default();
+    let expected = raster
+        .render(&tree, svg, &provenance)
+        .map_err(|error| error.to_string())?;
+    let original = vec![0xa5; 16];
+    let pointer = original.as_ptr();
+    let (direct, retained) =
+        super::with_preserved_rgba((2, 2), original, || raster.render(&tree, svg, &provenance));
+    let direct = direct.map_err(|error| error.to_string())?;
+    assert!(retained.is_none());
+    assert_eq!(direct.data().as_ptr(), pointer);
+    assert_eq!(direct.data(), expected.data());
+    Ok(())
+}
+
+#[test]
+fn preserving_backing_never_enters_the_fallible_paint_path() {
+    let original = vec![0xa5; 16];
+    let pointer = original.as_ptr();
+    let (result, retained) =
+        super::with_preserved_rgba((2, 2), original, || super::take_for_path(2, 2, false));
+    assert!(result.is_none());
+    assert_eq!(retained.as_ref().map(|bytes| bytes.as_ptr()), Some(pointer));
+    assert_eq!(retained, Some(vec![0xa5; 16]));
+}
+
+#[test]
+fn preserving_backing_does_not_resize_published_bytes_as_preflight() {
+    let mut original = Vec::with_capacity(16);
+    original.extend_from_slice(&[0xa5; 12]);
+    let pointer = original.as_ptr();
+    let (result, retained) =
+        super::with_preserved_rgba((2, 2), original, || super::take_for_path(2, 2, true));
+    assert!(result.is_none());
+    assert_eq!(retained.as_ref().map(|bytes| bytes.as_ptr()), Some(pointer));
+    assert_eq!(retained, Some(vec![0xa5; 12]));
+}
+
+#[rstest::rstest]
+#[case::different_size((3, 3))]
+#[case::zero_width((0, 3))]
+fn preserving_backing_retains_pixels_on_incompatible_dimensions(#[case] viewport: (u32, u32)) {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="1" height="1" fill="red"/></svg>"#;
+    let original = vec![0x5a; 36];
+    let pointer = original.as_ptr();
+    let (result, retained) = super::SvgRasterizeOps::rasterize_html_svg_preserving_backing(
+        svg,
+        1.0,
+        &super::GeneratedClipProvenance::default(),
+        &super::GeneratedHtmlTextProvenance::default(),
+        viewport,
+        original,
+    );
+    assert_eq!(
+        result.map(|raster| (raster.width, raster.height)).ok(),
+        Some((2, 2))
+    );
+    assert_eq!(retained.as_ref().map(|bytes| bytes.as_ptr()), Some(pointer));
+    assert_eq!(retained, Some(vec![0x5a; 36]));
+}
