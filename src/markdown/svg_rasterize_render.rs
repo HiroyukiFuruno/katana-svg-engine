@@ -73,7 +73,11 @@ impl RasterTarget {
         authored_clip_info: &provenance::AuthoredClipInfo,
         text: Option<&dyn composite::TextRasterizer>,
     ) -> Result<Pixmap, SvgRasterizeError> {
-        let Some(mut pixmap) = rgba_backing::take(self.width, self.height)
+        let can_commit = rgba_backing::has_preserved_backing()
+            && (authored_clip_info.has_object_bounding_box
+                || (text.is_none()
+                    && !composite::SvgCompositeRenderer::needs_authored_clip_ids(tree)));
+        let Some(mut pixmap) = rgba_backing::take_for_path(self.width, self.height, can_commit)
             .or_else(|| Pixmap::new(self.width, self.height))
         else {
             return Err(SvgRasterizeError::RasterizeFailed(
