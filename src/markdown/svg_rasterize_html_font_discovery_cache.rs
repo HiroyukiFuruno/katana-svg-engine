@@ -23,7 +23,7 @@ impl HtmlFontDatabaseCache {
             self.entries.push_back(entry);
             return result;
         }
-        self.evict_oldest_if_full();
+        self.evict_oldest_if_full(&key);
         let value = build_miss(&key, &self.entries);
         let result = copy_value(&value);
         self.entries.push_back((key, value));
@@ -32,9 +32,24 @@ impl HtmlFontDatabaseCache {
 }
 
 impl HtmlFontDatabaseCache {
-    fn evict_oldest_if_full(&mut self) {
+    #[cfg(not(target_os = "macos"))]
+    fn evict_oldest_if_full(&mut self, _: &DatabaseKey) {
         if self.entries.len() >= MAX_CACHED_HTML_FONT_DATABASES {
             self.entries.pop_front();
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn evict_oldest_if_full(&mut self, key: &DatabaseKey) {
+        let speculative = key.discovery == DiscoveryMode::EquivalentCjk;
+        /* WHY: 採用されない候補でも既存の描画DBを追い出さない。 */
+        let mut same_group = self.entries.iter().enumerate().filter(|(_, (cached, _))| {
+            (cached.discovery == DiscoveryMode::EquivalentCjk) == speculative
+        });
+        if let Some((oldest, _)) = same_group.next()
+            && same_group.count() >= MAX_CACHED_HTML_FONT_DATABASES - 1
+        {
+            self.entries.remove(oldest);
         }
     }
 }

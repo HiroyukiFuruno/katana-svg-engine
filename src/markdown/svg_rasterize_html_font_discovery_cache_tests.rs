@@ -172,6 +172,41 @@ fn evict_seeded_entries(cache: &mut HtmlFontDatabaseCache) {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn cjk_candidates_preserve_all_existing_cache_entries() {
+    use super::super::{DiscoveryMode, MAX_CACHED_HTML_FONT_DATABASES};
+
+    let ordinary = (0..MAX_CACHED_HTML_FONT_DATABASES)
+        .map(|index| DatabaseKey::eager(HtmlFontRequest::from_text(&format!("Font{index}"), "")))
+        .collect::<Vec<_>>();
+    let mut cache = HtmlFontDatabaseCache {
+        entries: ordinary
+            .iter()
+            .cloned()
+            .map(|key| (key, empty_value()))
+            .collect(),
+    };
+    for index in 0..=MAX_CACHED_HTML_FONT_DATABASES {
+        let _ = cache.get_mode(DatabaseKey {
+            request: HtmlFontRequest::from_text(&format!("Font{index}"), "漢"),
+            discovery: DiscoveryMode::EquivalentCjk,
+        });
+    }
+
+    let (legacy, candidates): (Vec<_>, Vec<_>) = cache
+        .entries
+        .iter()
+        .map(|(key, _)| key)
+        .partition(|key| key.discovery != DiscoveryMode::EquivalentCjk);
+    assert_eq!(legacy, ordinary.iter().collect::<Vec<_>>());
+    assert_eq!(candidates.len(), MAX_CACHED_HTML_FONT_DATABASES);
+    assert_eq!(
+        candidates[0].request,
+        HtmlFontRequest::from_text("Font1", "漢")
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn different_requests_reuse_a_verified_mapping_and_lru_eviction_releases_it() -> Result<(), String>
 {
     let mut cache = HtmlFontDatabaseCache {
