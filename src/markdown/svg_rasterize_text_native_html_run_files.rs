@@ -60,6 +60,7 @@ impl FileFace {
 #[derive(Clone, Default)]
 pub(in crate::markdown::svg_rasterize::text_shaping) struct NativeFontFileCache(
     pub(super) Rc<RefCell<Vec<FileFace>>>,
+    pub(super) super::CascadeCache,
 );
 
 impl NativeFontFileCache {

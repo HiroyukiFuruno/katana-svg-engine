@@ -6,6 +6,7 @@ use resvg::usvg::fontdb::{Database, ID};
 
 #[path = "svg_rasterize_text_coretext_physical_cascade.rs"]
 mod physical_cascade;
+pub(in crate::markdown::svg_rasterize) use physical_cascade::CascadeCache;
 use physical_cascade::PhysicalCascade;
 
 const NORMAL_FONT_WEIGHT: u16 = 400;
@@ -42,14 +43,23 @@ impl NativeHtmlFallbackQuery {
         })
     }
 
+    #[cfg(test)]
     pub(in crate::markdown::svg_rasterize) fn select(
         &self,
         character: char,
     ) -> Option<NativeHtmlFallback> {
+        self.select_with_cache(character, None)
+    }
+
+    pub(in crate::markdown::svg_rasterize) fn select_with_cache(
+        &self,
+        character: char,
+        cache: Option<&CascadeCache>,
+    ) -> Option<NativeHtmlFallback> {
         let font = self
             .physical_cascade
             .as_ref()
-            .and_then(|cascade| cascade.select(&self.base, character))
+            .and_then(|cascade| cascade.select_with_cache(&self.base, character, cache))
             .unwrap_or_else(|| {
                 fallback_for_string_with_language(&self.base, character, self.language.as_deref())
             });

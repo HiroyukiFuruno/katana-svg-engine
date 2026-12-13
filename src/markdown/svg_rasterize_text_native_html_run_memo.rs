@@ -1,5 +1,5 @@
 use super::super::font::platform_fallback::actual_fallback::{
-    ActualCoreTextFontMetadata, NativeHtmlFallback, actual_font_metadata_for,
+    ActualCoreTextFontMetadata, CascadeCache, NativeHtmlFallback, actual_font_metadata_for,
 };
 use super::super::font::{FileStamp, observe_path_stamp};
 use super::SelectionQuery;
@@ -97,7 +97,9 @@ impl Memo {
     }
 
     fn lookup(&mut self, query: &SelectionQuery<'_>, ch: char) -> Option<SelectedFace> {
-        let result = query.native_query()?.select(ch)?;
+        let result = query
+            .native_query()?
+            .select_with_cache(ch, Some(&self.files.1))?;
         let file = self.physical_face(&result.font)?;
         selected_face(file, result, ch)
     }

@@ -21,7 +21,7 @@ mod localized;
 #[cfg(test)]
 pub(in crate::markdown::svg_rasterize) use localized::native_html_fallback;
 pub(in crate::markdown::svg_rasterize) use localized::{
-    NativeHtmlFallbackBase, NativeHtmlFallbackQuery,
+    CascadeCache, NativeHtmlFallbackBase, NativeHtmlFallbackQuery,
 };
 
 pub(in crate::markdown::svg_rasterize) struct NativeHtmlFallback {
