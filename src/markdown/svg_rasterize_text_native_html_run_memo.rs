@@ -1,3 +1,4 @@
+pub(super) use super::super::font::platform_fallback::actual_fallback::FaceIndexCache;
 use super::super::font::platform_fallback::actual_fallback::{
     ActualCoreTextFontMetadata, CascadeCache, NativeHtmlFallback, actual_font_metadata_for,
 };
@@ -98,7 +99,7 @@ impl Memo {
 
     fn lookup(&mut self, query: &SelectionQuery<'_>, ch: char) -> Option<SelectedFace> {
         let result = query
-            .native_query()?
+            .native_query_with_face_cache(Some(&self.files.2))?
             .select_with_cache(ch, Some(&self.files.1))?;
         let file = self.physical_face(&result.font)?;
         selected_face(file, result, ch)

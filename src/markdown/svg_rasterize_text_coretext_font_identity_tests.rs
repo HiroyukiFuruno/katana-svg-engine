@@ -134,6 +134,25 @@ fn current_helvetica_file_face_matches_coretext() -> Result<(), String> {
 }
 
 #[test]
+fn physical_face_index_is_reused_by_the_same_session() -> Result<(), String> {
+    let cache = super::FaceIndexCache::default();
+    let font = helvetica_coretext_font();
+    for expected_size in [1, 1] {
+        let database = helvetica_file_database()?;
+        let id = normal_file_face(&database, HELVETICA_FAMILY).ok_or("Helvetica face missing")?;
+        assert!(super::matches_with_cache(
+            &database,
+            id,
+            &font,
+            Some(&cache)
+        ));
+        assert_eq!(cache.0.borrow().len(), expected_size);
+    }
+    assert!(super::FaceIndexCache::default().0.borrow().is_empty());
+    Ok(())
+}
+
+#[test]
 fn matching_file_font_respects_database_memo_registration() -> Result<(), String> {
     use super::super::super::super::fallback_memo as memo;
     let database = helvetica_file_database()?;
