@@ -26,9 +26,12 @@ use paths::{
     UNICODE_FALLBACK_FONT_PATHS,
 };
 pub(super) use source_identity::canonical_font_source_path;
+pub(super) use source_identity::load_font_file;
 #[cfg(test)]
 pub(super) use source_identity::load_font_paths;
 pub(super) use source_identity::load_font_paths_once;
+#[cfg(target_os = "macos")]
+pub(super) use source_identity::with_seeded;
 
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_font_known_builder.rs"]

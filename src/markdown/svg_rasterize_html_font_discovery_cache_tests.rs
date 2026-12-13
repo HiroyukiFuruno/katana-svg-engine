@@ -190,6 +190,39 @@ fn different_requests_reuse_a_verified_mapping_and_lru_eviction_releases_it() ->
 
 #[cfg(target_os = "macos")]
 #[test]
+fn eager_database_reuses_verified_mapping_without_changing_face_order() -> Result<(), String> {
+    let mut cache = HtmlFontDatabaseCache {
+        entries: VecDeque::new(),
+    };
+    let owned = first_request_weak_sources(&mut cache)?;
+    let request = HtmlFontRequest::from_text("Helvetica", "漢");
+    let expected = sources::build_html_font_db(&request);
+    let eager = cache.get_mode(DatabaseKey::eager(request));
+    let faces: Vec<_> = eager.database.faces().collect();
+    assert_eq!(faces.len(), expected.len());
+    for (actual, expected) in faces.iter().zip(expected.faces()) {
+        assert_eq!(actual.index, expected.index);
+        assert_eq!(actual.post_script_name, expected.post_script_name);
+        assert_eq!(actual.families, expected.families);
+        assert_eq!(actual.style, expected.style);
+        assert_eq!(actual.weight, expected.weight);
+        assert_eq!(actual.stretch, expected.stretch);
+        assert_eq!(actual.monospaced, expected.monospaced);
+    }
+    assert!(faces.iter().any(|face| match &face.source {
+        Source::SharedFile(path, data) => owned.iter().any(|(source, weak)| {
+            source == path
+                && weak
+                    .upgrade()
+                    .is_some_and(|known| Arc::ptr_eq(&known, data))
+        }),
+        _ => false,
+    }));
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn eager_and_known_discovery_keep_separate_cache_entries_for_the_same_text() {
     let mut cache = HtmlFontDatabaseCache {
         entries: VecDeque::new(),

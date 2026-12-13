@@ -30,8 +30,16 @@ pub(super) fn build_miss(
     }
     #[cfg(not(target_os = "macos"))]
     let _ = entries;
+    let build_eager = || sources::build_html_font_db(&key.request);
+    #[cfg(target_os = "macos")]
+    let database = sources::with_seeded(
+        reusable_sources(entries.iter().map(|(_, value)| value)),
+        build_eager,
+    );
+    #[cfg(not(target_os = "macos"))]
+    let database = build_eager();
     CacheValue {
-        database: Arc::new(sources::build_html_font_db(&key.request)),
+        database: Arc::new(database),
         #[cfg(target_os = "macos")]
         proof: None,
     }
