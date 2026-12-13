@@ -9,11 +9,17 @@ use std::{collections::VecDeque, sync::Arc};
 
 #[cfg(target_os = "macos")]
 pub(super) const MAX_CACHED_IMMUTABLE_FONT_BYTES: usize = 64 * 1024 * 1024;
+#[cfg(target_os = "macos")]
+const MAX_CACHED_CJK_FONT_BYTES: usize = 2 * 1024 * 1024;
 
 pub(super) fn build_miss(
     key: &DatabaseKey,
     entries: &VecDeque<(DatabaseKey, CacheValue)>,
 ) -> CacheValue {
+    #[cfg(target_os = "macos")]
+    if key.discovery == DiscoveryMode::EquivalentCjk {
+        return build_equivalent_cjk(key, entries);
+    }
     #[cfg(target_os = "macos")]
     if key.discovery == DiscoveryMode::KnownOnly {
         /* WHY: 新規mappingは残予算で制限し、seedには既存の共有元だけを渡す。 */
@@ -34,6 +40,27 @@ pub(super) fn build_miss(
         database: Arc::new(sources::build_html_font_db(&key.request)),
         #[cfg(target_os = "macos")]
         proof: None,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn build_equivalent_cjk(
+    key: &DatabaseKey,
+    entries: &VecDeque<(DatabaseKey, CacheValue)>,
+) -> CacheValue {
+    let all = entries.iter().map(|(_, value)| value);
+    let equivalent = entries
+        .iter()
+        .filter(|(key, _)| key.discovery == DiscoveryMode::EquivalentCjk)
+        .map(|(_, value)| value);
+    let budget = MAX_CACHED_CJK_FONT_BYTES
+        .saturating_sub(retained_mapping_bytes(equivalent.clone()))
+        .min(MAX_CACHED_IMMUTABLE_FONT_BYTES.saturating_sub(retained_mapping_bytes(all)));
+    let seeds = reusable_sources(equivalent);
+    let (database, proof) = sources::build_equivalent_cjk(&key.request, budget, &seeds);
+    CacheValue {
+        database: Arc::new(database),
+        proof: Some(Arc::new(proof)),
     }
 }
 

@@ -22,18 +22,44 @@ pub(in super::super) fn build_with_shared_sources(
     shared_budget: usize,
     seeds: &[SharedSourceSeed],
 ) -> (Database, CreationProof) {
+    build_with_order(request, shared_budget, seeds, true)
+}
+
+pub(in super::super) fn build_equivalent_cjk(
+    request: &HtmlFontRequest,
+    shared_budget: usize,
+    seeds: &[SharedSourceSeed],
+) -> (Database, CreationProof) {
+    build_with_order(request, shared_budget, seeds, false)
+}
+
+fn build_with_order(
+    request: &HtmlFontRequest,
+    shared_budget: usize,
+    seeds: &[SharedSourceSeed],
+    finalize_prefix: bool,
+) -> (Database, CreationProof) {
     let mut database = Database::new();
     let mut proof = CreationProof::default();
     let mut shared_sources = SharedSources::with_seeds(seeds);
     let mut remaining_bytes = shared_budget;
     database.load_font_source(sources::bundled_font_source());
-    load_requested_sources(
+    load_requested_families(
         &mut database,
         &mut proof,
         request,
         &mut shared_sources,
         &mut remaining_bytes,
     );
+    if finalize_prefix {
+        finish_requested_sources(
+            &mut database,
+            &mut proof,
+            request,
+            &mut shared_sources,
+            &mut remaining_bytes,
+        );
+    }
     proof.capture_prefix(&database);
     load_fallbacks(
         &mut database,
@@ -47,14 +73,13 @@ pub(in super::super) fn build_with_shared_sources(
     (database, proof)
 }
 
-fn load_requested_sources(
+fn finish_requested_sources(
     database: &mut Database,
     proof: &mut CreationProof,
     request: &HtmlFontRequest,
     shared_sources: &mut SharedSources,
     remaining_bytes: &mut usize,
 ) {
-    load_requested_families(database, proof, request, shared_sources, remaining_bytes);
     if sources::interface_bold_cjk_request(request) {
         load_paths(
             database,

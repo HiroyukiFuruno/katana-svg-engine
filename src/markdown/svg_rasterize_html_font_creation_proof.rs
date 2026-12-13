@@ -11,7 +11,7 @@ pub(super) use identity::same_face;
 use identity::same_source;
 
 use super::super::super::text_shaping::{FileStamp, observe_path_stamp};
-#[cfg(test)]
+#[cfg(target_os = "macos")]
 use resvg::usvg::fontdb::Source;
 use resvg::usvg::fontdb::{Database, FaceInfo};
 use std::{
@@ -32,6 +32,20 @@ pub(super) struct CreationProof {
 }
 
 impl CreationProof {
+    #[cfg(target_os = "macos")]
+    pub(super) fn includes_registered_sources(&self, request: &super::HtmlFontRequest) -> bool {
+        let prefix = self
+            .prefix
+            .iter()
+            .filter_map(|face| match &face.source {
+                Source::File(path) | Source::SharedFile(path, _) => path.canonicalize().ok(),
+                Source::Binary(_) => None,
+            })
+            .collect::<std::collections::BTreeSet<_>>();
+        super::system::requested_current_system_paths(request)
+            .iter()
+            .all(|path| path.canonicalize().is_ok_and(|path| prefix.contains(&path)))
+    }
     #[cfg(any(test, all(feature = "test-support", target_os = "macos")))]
     pub(super) fn load(&mut self, database: &mut Database, paths: &[&str]) {
         self.original_database.take();

@@ -84,6 +84,36 @@ fn cached_known_value(request: &HtmlFontRequest) -> CacheValue {
 }
 
 #[cfg(target_os = "macos")]
+pub(super) fn equivalent_cjk(request: &HtmlFontRequest) -> Option<MeasuredDatabase> {
+    use super::{cjk_admission_scope, sources};
+
+    if !request.needs_cjk
+        || !cjk_admission_scope::active()
+        || sources::interface_bold_cjk_request(request)
+    {
+        return None;
+    }
+    let key = DatabaseKey {
+        request: request.clone(),
+        discovery: DiscoveryMode::EquivalentCjk,
+    };
+    let value = html_font_cache()
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get_mode(key.clone());
+    let proof = value.proof?;
+    if !proof.current(&value.database)
+        || !cjk_admission_scope::allows(&proof, || proof.includes_registered_sources(request))
+    {
+        return None;
+    }
+    Some(MeasuredDatabase {
+        key,
+        database: value.database,
+    })
+}
+
+#[cfg(target_os = "macos")]
 pub(super) fn measured_known(
     request: &HtmlFontRequest,
     family: &str,
@@ -134,6 +164,12 @@ pub(in crate::markdown::svg_rasterize) fn measured_database(
         #[cfg(any(test, feature = "test-support"))]
         super::decision_observer::record(&known, family, text, weight, italic);
         return known;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(selected) = equivalent_cjk(&request) {
+        #[cfg(any(test, feature = "test-support"))]
+        super::decision_observer::record(&selected, family, text, weight, italic);
+        return selected;
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (weight, italic);

@@ -9,6 +9,27 @@ use std::sync::Arc;
 const SHARED_BUDGET_BYTES: usize = 64 * 1024 * 1024;
 
 #[test]
+fn registered_font_outside_captured_prefix_rejects_reuse() {
+    let request = HtmlFontRequest::from_text("Helvetica", "文字");
+    let paths = super::super::system::requested_current_system_paths(&request);
+    assert!(
+        !paths.is_empty(),
+        "macOS registration lookup returned no fonts"
+    );
+
+    let mut database = Database::new();
+    for path in paths {
+        database.load_font_source(Source::File(path));
+    }
+    let mut proof = CreationProof::default();
+    proof.capture_prefix(&Database::new());
+    assert!(!proof.includes_registered_sources(&request));
+
+    proof.capture_prefix(&database);
+    assert!(proof.includes_registered_sources(&request));
+}
+
+#[test]
 fn preloaded_sharedfile_keeps_selected_system_face_metadata() -> Result<(), String> {
     SvgRasterizeOps::with_html_font_render_scope(|| {
         let request = HtmlFontRequest::from_text("Helvetica", "preload source");

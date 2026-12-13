@@ -35,6 +35,8 @@ pub(super) use source_identity::load_font_paths_once;
 mod known_builder;
 #[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
 pub(super) use known_builder::build as build_known_html_font_db;
+#[cfg(target_os = "macos")]
+pub(super) use known_builder::build_equivalent_cjk;
 #[cfg(all(target_os = "macos", test))]
 pub(super) use known_builder::build_with_shared_budget as build_known_html_font_db_with_shared_budget;
 #[cfg(target_os = "macos")]
@@ -85,7 +87,7 @@ pub(super) fn build_html_font_db(request: &HtmlFontRequest) -> usvg::fontdb::Dat
     database
 }
 
-fn interface_bold_cjk_request(request: &HtmlFontRequest) -> bool {
+pub(super) fn interface_bold_cjk_request(request: &HtmlFontRequest) -> bool {
     request.needs_cjk
         && request.families.iter().any(|family| {
             matches!(

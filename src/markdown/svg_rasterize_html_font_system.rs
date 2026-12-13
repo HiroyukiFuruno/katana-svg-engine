@@ -106,6 +106,21 @@ fn requested_system_font_paths(families: &BTreeSet<&str>) -> BTreeSet<PathBuf> {
     existing_system_font_paths(font_platform().installed_paths(families))
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn requested_current_system_paths(
+    request: &super::HtmlFontRequest,
+) -> BTreeSet<PathBuf> {
+    let families = requested_system_font_families(installed_family_requests(
+        &request.families,
+        request.needs_cjk,
+    ));
+    if families.is_empty() {
+        BTreeSet::new()
+    } else {
+        requested_system_font_paths(&families)
+    }
+}
+
 fn existing_system_font_paths(paths: impl IntoIterator<Item = PathBuf>) -> BTreeSet<PathBuf> {
     paths.into_iter().filter(|path| path.is_file()).collect()
 }

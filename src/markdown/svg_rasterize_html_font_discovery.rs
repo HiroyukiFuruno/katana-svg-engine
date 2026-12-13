@@ -7,6 +7,8 @@ pub(in crate::markdown::svg_rasterize) enum DiscoveryMode {
     Eager,
     #[cfg(target_os = "macos")]
     KnownOnly,
+    #[cfg(target_os = "macos")]
+    EquivalentCjk,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
