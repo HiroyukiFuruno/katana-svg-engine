@@ -82,7 +82,7 @@ fn load_system_font_paths(
             Err(_) => true,
         };
         if should_load {
-            super::sources::load_font_file(database, &path);
+            database.load_font_source(usvg::fontdb::Source::File(path));
         }
     }
 }
