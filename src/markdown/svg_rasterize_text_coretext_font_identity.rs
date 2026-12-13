@@ -1,10 +1,78 @@
 use crate::markdown::svg_rasterize::coretext_descriptor::descriptor_path;
 #[cfg(test)]
 use crate::markdown::svg_rasterize::coretext_descriptor::file_path_from_url_attribute;
+use crate::markdown::svg_rasterize::text_shaping::FileStamp;
 use objc2_core_text::{CTFont, CTFontTableOptions, kCTFontTableName};
 use resvg::usvg::fontdb::{Database, ID, Source};
 use rustybuzz::ttf_parser::{self, name_id};
-use std::{io::Read, path::PathBuf};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    io::Read,
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::{Arc, Weak},
+};
+
+const MAX_FACE_INDEXES: usize = 16;
+type Backing = dyn AsRef<[u8]> + Send + Sync;
+
+#[derive(Clone, Default)]
+pub(in crate::markdown::svg_rasterize) struct FaceIndexCache(Rc<RefCell<VecDeque<FaceIndex>>>);
+
+struct FaceIndex {
+    path: PathBuf,
+    stamp: FileStamp,
+    name: String,
+    backing: Option<Weak<Backing>>,
+    index: u32,
+}
+
+impl FaceIndex {
+    fn matches(
+        &self,
+        path: &Path,
+        stamp: &FileStamp,
+        name: &str,
+        backing: Option<&Arc<Backing>>,
+    ) -> bool {
+        self.path == path
+            && &self.stamp == stamp
+            && self.name == name
+            && match (&self.backing, backing) {
+                (None, None) => true,
+                (Some(previous), Some(current)) => previous
+                    .upgrade()
+                    .is_some_and(|previous| Arc::ptr_eq(&previous, current)),
+                _ => false,
+            }
+    }
+}
+
+impl FaceIndexCache {
+    fn lookup(
+        &self,
+        path: &Path,
+        stamp: &FileStamp,
+        name: &str,
+        backing: Option<&Arc<Backing>>,
+    ) -> Option<u32> {
+        self.0
+            .borrow()
+            .iter()
+            .find(|entry| entry.matches(path, stamp, name, backing))
+            .map(|entry| entry.index)
+    }
+
+    fn store(&self, entry: FaceIndex) {
+        let mut entries = self.0.borrow_mut();
+        entries.retain(|previous| previous.path != entry.path || previous.name != entry.name);
+        if entries.len() == MAX_FACE_INDEXES {
+            entries.pop_front();
+        }
+        entries.push_back(entry);
+    }
+}
 
 const MAX_POSTSCRIPT_NAME_BYTES: usize = 63;
 const MAX_FONT_FILE_BYTES: usize = 64 * 1024 * 1024;
@@ -53,32 +121,55 @@ pub(in crate::markdown::svg_rasterize) fn face_index(
     unique_postscript_index(bytes, name).or_else(|| unique_name_table_index(bytes, font))
 }
 
-pub(super) fn matches(database: &Database, id: ID, font: &CTFont) -> bool {
+#[cfg(test)]
+fn matches(database: &Database, id: ID, font: &CTFont) -> bool {
+    matches_with_cache(database, id, font, None)
+}
+
+pub(super) fn matches_with_cache(
+    database: &Database,
+    id: ID,
+    font: &CTFont,
+    cache: Option<&FaceIndexCache>,
+) -> bool {
     let Some(face) = database.face(id) else {
         return false;
     };
-    let path = match &face.source {
-        Source::File(path) | Source::SharedFile(path, _) => path,
+    let (path, backing) = match &face.source {
+        Source::File(path) => (path, None),
+        Source::SharedFile(path, bytes) => (path, Some(bytes)),
         Source::Binary(_) => return false,
     };
     let before = super::super::font_source_generation_uncached(database, id);
     if !before.durable_reusable() || !same_file(font, path) {
         return false;
     }
-    let same_face = if let Some(cached) =
-        super::super::super::fallback_memo::physical_face_lookup(database, id, &before)
-    {
-        cached
-    } else {
-        database
-            .with_face_data(id, |bytes, index| {
-                unique_postscript_index(bytes, &face.post_script_name) == Some(index)
-            })
-            .unwrap_or(false)
-    };
+    let memo = super::super::super::fallback_memo::physical_face_lookup(database, id, &before);
+    let key = cache.zip(before.file_stamp());
+    let mut fresh_index = None;
+    let same_face = memo.unwrap_or_else(|| {
+        let name = &face.post_script_name;
+        let known = key.and_then(|(cache, stamp)| cache.lookup(path, stamp, name, backing));
+        let index = known.or_else(|| {
+            fresh_index = database
+                .with_face_data(id, |bytes, _| unique_postscript_index(bytes, name))
+                .flatten();
+            fresh_index
+        });
+        index == Some(face.index)
+    });
     let after = super::super::font_source_generation_uncached(database, id);
     if before != after {
         return false;
+    }
+    if let (Some((cache, stamp)), Some(index)) = (key, fresh_index) {
+        cache.store(FaceIndex {
+            path: path.clone(),
+            stamp: stamp.clone(),
+            name: face.post_script_name.clone(),
+            backing: backing.map(Arc::downgrade),
+            index,
+        });
     }
     super::super::super::fallback_memo::physical_face_store(database, id, after, same_face);
     same_face

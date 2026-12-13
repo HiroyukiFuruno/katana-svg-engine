@@ -7,7 +7,7 @@ use resvg::usvg::fontdb::{Database, FaceInfo, ID};
 use std::collections::BTreeMap;
 
 pub(in crate::markdown::svg_rasterize) use font_identity::{
-    ActualCoreTextFace, ActualCoreTextFontMetadata, face_index, name_table,
+    ActualCoreTextFace, ActualCoreTextFontMetadata, FaceIndexCache, face_index, name_table,
 };
 
 #[path = "svg_rasterize_text_coretext_scaler.rs"]
@@ -21,7 +21,7 @@ mod localized;
 #[cfg(test)]
 pub(in crate::markdown::svg_rasterize) use localized::native_html_fallback;
 pub(in crate::markdown::svg_rasterize) use localized::{
-    NativeHtmlFallbackBase, NativeHtmlFallbackQuery,
+    CascadeCache, NativeHtmlFallbackBase, NativeHtmlFallbackQuery,
 };
 
 pub(in crate::markdown::svg_rasterize) struct NativeHtmlFallback {
@@ -66,7 +66,7 @@ pub(super) fn default_fallback_font(
     character: char,
     size: f64,
 ) -> Option<CFRetained<CTFont>> {
-    let base = named_base_font(database, base_id, size)?;
+    let base = named_base_font(database, base_id, size, None)?;
     Some(fallback_for_string(&base, character))
 }
 
@@ -74,7 +74,12 @@ fn valid_size(size: f64) -> Option<()> {
     (size.is_finite() && size > 0.0).then_some(())
 }
 
-fn named_base_font(database: &Database, id: ID, size: f64) -> Option<CFRetained<CTFont>> {
+fn named_base_font(
+    database: &Database,
+    id: ID,
+    size: f64,
+    cache: Option<&FaceIndexCache>,
+) -> Option<CFRetained<CTFont>> {
     valid_size(size)?;
     let postscript_name = &database.face(id)?.post_script_name;
     (!postscript_name.is_empty()).then_some(())?;
@@ -82,7 +87,7 @@ fn named_base_font(database: &Database, id: ID, size: f64) -> Option<CFRetained<
     /* WHY: CoreTextが別名へ置換したbaseをcascadeの起点にしない。 */
     let font = unsafe { CTFont::with_name(&name, size, std::ptr::null()) };
     (unsafe { font.post_script_name() }.to_string() == postscript_name.as_str()).then_some(())?;
-    font_identity::matches(database, id, &font).then_some(font)
+    font_identity::matches_with_cache(database, id, &font, cache).then_some(font)
 }
 
 fn fallback_for_string(font: &CTFont, character: char) -> CFRetained<CTFont> {

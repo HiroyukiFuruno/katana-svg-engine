@@ -162,15 +162,24 @@ impl<'a> SelectionQuery<'a> {
         }
     }
 
+    #[cfg(test)]
     fn native_query(&self) -> Option<&NativeHtmlFallbackQuery> {
+        self.native_query_with_face_cache(None)
+    }
+
+    fn native_query_with_face_cache(
+        &self,
+        cache: Option<&memo::FaceIndexCache>,
+    ) -> Option<&NativeHtmlFallbackQuery> {
         /* WHY: 同じ文字列の代替書体を探す間、CoreTextで検証済みの主書体を使う。 */
         self.native
             .get_or_init(|| {
-                NativeHtmlFallbackQuery::new(
+                NativeHtmlFallbackQuery::new_with_face_cache(
                     self.native_base(),
                     f64::from(f32::from_bits(self.key.size)),
                     self.key.weight,
                     self.key.language.as_deref(),
+                    cache,
                 )
             })
             .as_ref()

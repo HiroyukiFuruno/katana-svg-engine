@@ -17,7 +17,17 @@ impl PhysicalCascade {
         (language.is_none() && is_static_system_font(base)).then(Self::default)
     }
 
+    #[cfg(test)]
     pub(super) fn select(&self, base: &CTFont, character: char) -> Option<CFRetained<CTFont>> {
+        self.select_with_cache(base, character, None)
+    }
+
+    pub(super) fn select_with_cache(
+        &self,
+        base: &CTFont,
+        character: char,
+        cache: Option<&CascadeCache>,
+    ) -> Option<CFRetained<CTFont>> {
         let unit = east_asian_unit(character)?;
         if glyph(base, unit).is_some() {
             return None;
@@ -30,16 +40,32 @@ impl PhysicalCascade {
         let size = unsafe { base.size() };
         let check_coverage =
             crate::markdown::svg_rasterize::text_shaping::scope::font_coverage_budget::take();
+        let key = proof::SelectionKey(unit, size.to_bits(), check_coverage);
+        if let Some(selected) = cache.and_then(|cache| cache.get(list, key)) {
+            return Some(selected);
+        }
+        let mut prefix = cache.map(|_| Vec::new());
         for index in 0..list.len().min(MAX_CANDIDATES) {
             let descriptor = list.get(index)?.downcast::<CTFontDescriptor>().ok()?;
+            let observation = prefix
+                .as_ref()
+                .and_then(|_| proof::Observed::new(&descriptor));
             if check_coverage && partial_cmap::excludes(&descriptor, unit) == Some(true) {
+                proof::append(&mut prefix, observation, None);
                 continue;
             }
             /* SAFETY: 型検査した書体記述子と、基準書体と同じサイズを用いる。 */
             let font = unsafe { CTFont::with_font_descriptor(&descriptor, size, std::ptr::null()) };
+            proof::append(&mut prefix, observation, Some(&font));
             if glyph(&font, unit).is_some() {
                 /* WHY: 最初の候補が合成書体や可変書体なら、候補を飛ばさずCoreTextへ戻す。 */
-                return is_static_system_font(&font).then_some(font);
+                if !is_static_system_font(&font) {
+                    return None;
+                }
+                if let (Some(cache), Some(prefix)) = (cache, prefix) {
+                    cache.store(key, prefix, font.clone());
+                }
+                return Some(font);
             }
         }
         None
@@ -48,7 +74,9 @@ impl PhysicalCascade {
 
 #[path = "svg_rasterize_text_coretext_partial_cmap.rs"]
 mod partial_cmap;
-
+#[path = "svg_rasterize_text_coretext_cascade_cache.rs"]
+mod proof;
+pub(in crate::markdown::svg_rasterize) use proof::CascadeCache;
 fn default_descriptors(base: &CTFont) -> Option<Descriptors> {
     // SAFETY: CoreTextの既定言語と、CFTypeの配列として公開される戻り値を使う。
     let list = unsafe { base.default_cascade_list_for_languages(None) }?;

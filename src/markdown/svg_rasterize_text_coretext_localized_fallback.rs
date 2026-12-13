@@ -6,6 +6,7 @@ use resvg::usvg::fontdb::{Database, ID};
 
 #[path = "svg_rasterize_text_coretext_physical_cascade.rs"]
 mod physical_cascade;
+pub(in crate::markdown::svg_rasterize) use physical_cascade::CascadeCache;
 use physical_cascade::PhysicalCascade;
 
 const NORMAL_FONT_WEIGHT: u16 = 400;
@@ -22,16 +23,27 @@ pub(in crate::markdown::svg_rasterize) struct NativeHtmlFallbackQuery {
 }
 
 impl NativeHtmlFallbackQuery {
+    #[cfg(test)]
     pub(in crate::markdown::svg_rasterize) fn new(
         base: NativeHtmlFallbackBase<'_>,
         size: f64,
         weight: u16,
         effective_lang: Option<&str>,
     ) -> Option<Self> {
+        Self::new_with_face_cache(base, size, weight, effective_lang, None)
+    }
+
+    pub(in crate::markdown::svg_rasterize) fn new_with_face_cache(
+        base: NativeHtmlFallbackBase<'_>,
+        size: f64,
+        weight: u16,
+        effective_lang: Option<&str>,
+        cache: Option<&super::FaceIndexCache>,
+    ) -> Option<Self> {
         let effective_lang = effective_lang.filter(|value| !value.is_empty());
         let language = effective_lang.map(CFString::from_str);
         let file_backed = matches!(base, NativeHtmlFallbackBase::FileBackedSelectedFace { .. });
-        let base = native_html_base_font(base, size, weight, language.as_deref())?;
+        let base = native_html_base_font(base, size, weight, language.as_deref(), cache)?;
         let physical_cascade = file_backed
             .then(|| PhysicalCascade::for_base(&base, effective_lang))
             .flatten();
@@ -42,14 +54,23 @@ impl NativeHtmlFallbackQuery {
         })
     }
 
+    #[cfg(test)]
     pub(in crate::markdown::svg_rasterize) fn select(
         &self,
         character: char,
     ) -> Option<NativeHtmlFallback> {
+        self.select_with_cache(character, None)
+    }
+
+    pub(in crate::markdown::svg_rasterize) fn select_with_cache(
+        &self,
+        character: char,
+        cache: Option<&CascadeCache>,
+    ) -> Option<NativeHtmlFallback> {
         let font = self
             .physical_cascade
             .as_ref()
-            .and_then(|cascade| cascade.select(&self.base, character))
+            .and_then(|cascade| cascade.select_with_cache(&self.base, character, cache))
             .unwrap_or_else(|| {
                 fallback_for_string_with_language(&self.base, character, self.language.as_deref())
             });
@@ -76,12 +97,13 @@ fn native_html_base_font(
     size: f64,
     weight: u16,
     language: Option<&CFString>,
+    cache: Option<&super::FaceIndexCache>,
 ) -> Option<CFRetained<CTFont>> {
     valid_size(size)?;
     match base {
         NativeHtmlFallbackBase::SystemUi => system_ui_font(size, weight, language),
         NativeHtmlFallbackBase::FileBackedSelectedFace { database, id } => {
-            named_base_font(database, id, size)
+            named_base_font(database, id, size, cache)
         }
     }
 }
