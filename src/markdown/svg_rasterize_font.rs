@@ -9,8 +9,6 @@ mod html;
 #[cfg(all(any(test, feature = "test-support"), target_os = "macos"))]
 pub use html::{admission_test_support, file_shared_diagnostic};
 
-#[cfg(target_os = "macos")]
-pub(in crate::markdown::svg_rasterize) use html::CjkAdmissionScope;
 #[cfg(all(test, target_os = "macos"))]
 pub(in crate::markdown::svg_rasterize) use html::DiscoveryMode;
 pub(in crate::markdown::svg_rasterize) use html::{

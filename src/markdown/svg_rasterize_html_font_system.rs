@@ -82,7 +82,7 @@ fn load_system_font_paths(
             Err(_) => true,
         };
         if should_load {
-            database.load_font_source(usvg::fontdb::Source::File(path));
+            super::sources::load_font_file(database, &path);
         }
     }
 }
@@ -104,21 +104,6 @@ fn requested_system_font_families<'a>(
 
 fn requested_system_font_paths(families: &BTreeSet<&str>) -> BTreeSet<PathBuf> {
     existing_system_font_paths(font_platform().installed_paths(families))
-}
-
-#[cfg(target_os = "macos")]
-pub(super) fn requested_current_system_paths(
-    request: &super::HtmlFontRequest,
-) -> BTreeSet<PathBuf> {
-    let families = requested_system_font_families(installed_family_requests(
-        &request.families,
-        request.needs_cjk,
-    ));
-    if families.is_empty() {
-        BTreeSet::new()
-    } else {
-        requested_system_font_paths(&families)
-    }
 }
 
 fn existing_system_font_paths(paths: impl IntoIterator<Item = PathBuf>) -> BTreeSet<PathBuf> {

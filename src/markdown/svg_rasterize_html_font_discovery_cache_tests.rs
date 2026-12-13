@@ -172,41 +172,6 @@ fn evict_seeded_entries(cache: &mut HtmlFontDatabaseCache) {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn cjk_candidates_preserve_all_existing_cache_entries() {
-    use super::super::{DiscoveryMode, MAX_CACHED_HTML_FONT_DATABASES};
-
-    let ordinary = (0..MAX_CACHED_HTML_FONT_DATABASES)
-        .map(|index| DatabaseKey::eager(HtmlFontRequest::from_text(&format!("Font{index}"), "")))
-        .collect::<Vec<_>>();
-    let mut cache = HtmlFontDatabaseCache {
-        entries: ordinary
-            .iter()
-            .cloned()
-            .map(|key| (key, empty_value()))
-            .collect(),
-    };
-    for index in 0..=MAX_CACHED_HTML_FONT_DATABASES {
-        let _ = cache.get_mode(DatabaseKey {
-            request: HtmlFontRequest::from_text(&format!("Font{index}"), "漢"),
-            discovery: DiscoveryMode::EquivalentCjk,
-        });
-    }
-
-    let (legacy, candidates): (Vec<_>, Vec<_>) = cache
-        .entries
-        .iter()
-        .map(|(key, _)| key)
-        .partition(|key| key.discovery != DiscoveryMode::EquivalentCjk);
-    assert_eq!(legacy, ordinary.iter().collect::<Vec<_>>());
-    assert_eq!(candidates.len(), MAX_CACHED_HTML_FONT_DATABASES);
-    assert_eq!(
-        candidates[0].request,
-        HtmlFontRequest::from_text("Font1", "漢")
-    );
-}
-
-#[cfg(target_os = "macos")]
-#[test]
 fn different_requests_reuse_a_verified_mapping_and_lru_eviction_releases_it() -> Result<(), String>
 {
     let mut cache = HtmlFontDatabaseCache {
@@ -220,6 +185,39 @@ fn different_requests_reuse_a_verified_mapping_and_lru_eviction_releases_it() ->
     ));
     evict_seeded_entries(&mut cache);
     assert!(released.iter().all(|(_, weak)| weak.upgrade().is_none()));
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn eager_database_reuses_verified_mapping_without_changing_face_order() -> Result<(), String> {
+    let mut cache = HtmlFontDatabaseCache {
+        entries: VecDeque::new(),
+    };
+    let owned = first_request_weak_sources(&mut cache)?;
+    let request = HtmlFontRequest::from_text("Helvetica", "漢");
+    let expected = sources::build_html_font_db(&request);
+    let eager = cache.get_mode(DatabaseKey::eager(request));
+    let faces: Vec<_> = eager.database.faces().collect();
+    assert_eq!(faces.len(), expected.len());
+    for (actual, expected) in faces.iter().zip(expected.faces()) {
+        assert_eq!(actual.index, expected.index);
+        assert_eq!(actual.post_script_name, expected.post_script_name);
+        assert_eq!(actual.families, expected.families);
+        assert_eq!(actual.style, expected.style);
+        assert_eq!(actual.weight, expected.weight);
+        assert_eq!(actual.stretch, expected.stretch);
+        assert_eq!(actual.monospaced, expected.monospaced);
+    }
+    assert!(faces.iter().any(|face| match &face.source {
+        Source::SharedFile(path, data) => owned.iter().any(|(source, weak)| {
+            source == path
+                && weak
+                    .upgrade()
+                    .is_some_and(|known| Arc::ptr_eq(&known, data))
+        }),
+        _ => false,
+    }));
     Ok(())
 }
 

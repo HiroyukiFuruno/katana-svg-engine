@@ -23,7 +23,7 @@ impl HtmlFontDatabaseCache {
             self.entries.push_back(entry);
             return result;
         }
-        self.evict_oldest_if_full(&key);
+        self.evict_oldest_if_full();
         let value = build_miss(&key, &self.entries);
         let result = copy_value(&value);
         self.entries.push_back((key, value));
@@ -32,24 +32,9 @@ impl HtmlFontDatabaseCache {
 }
 
 impl HtmlFontDatabaseCache {
-    #[cfg(not(target_os = "macos"))]
-    fn evict_oldest_if_full(&mut self, _: &DatabaseKey) {
+    fn evict_oldest_if_full(&mut self) {
         if self.entries.len() >= MAX_CACHED_HTML_FONT_DATABASES {
             self.entries.pop_front();
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    fn evict_oldest_if_full(&mut self, key: &DatabaseKey) {
-        let speculative = key.discovery == DiscoveryMode::EquivalentCjk;
-        /* WHY: 採用されない候補でも既存の描画DBを追い出さない。 */
-        let mut same_group = self.entries.iter().enumerate().filter(|(_, (cached, _))| {
-            (cached.discovery == DiscoveryMode::EquivalentCjk) == speculative
-        });
-        if let Some((oldest, _)) = same_group.next()
-            && same_group.count() >= MAX_CACHED_HTML_FONT_DATABASES - 1
-        {
-            self.entries.remove(oldest);
         }
     }
 }
@@ -95,36 +80,6 @@ fn cached_known_value(request: &HtmlFontRequest) -> CacheValue {
     cache.get_mode(DatabaseKey {
         request: request.clone(),
         discovery: DiscoveryMode::KnownOnly,
-    })
-}
-
-#[cfg(target_os = "macos")]
-pub(super) fn equivalent_cjk(request: &HtmlFontRequest) -> Option<MeasuredDatabase> {
-    use super::{cjk_admission_scope, sources};
-
-    if !request.needs_cjk
-        || !cjk_admission_scope::active()
-        || sources::interface_bold_cjk_request(request)
-    {
-        return None;
-    }
-    let key = DatabaseKey {
-        request: request.clone(),
-        discovery: DiscoveryMode::EquivalentCjk,
-    };
-    let value = html_font_cache()
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .get_mode(key.clone());
-    let proof = value.proof?;
-    if !proof.current(&value.database)
-        || !cjk_admission_scope::allows(&proof, || proof.includes_registered_sources(request))
-    {
-        return None;
-    }
-    Some(MeasuredDatabase {
-        key,
-        database: value.database,
     })
 }
 
@@ -179,12 +134,6 @@ pub(in crate::markdown::svg_rasterize) fn measured_database(
         #[cfg(any(test, feature = "test-support"))]
         super::decision_observer::record(&known, family, text, weight, italic);
         return known;
-    }
-    #[cfg(target_os = "macos")]
-    if let Some(selected) = equivalent_cjk(&request) {
-        #[cfg(any(test, feature = "test-support"))]
-        super::decision_observer::record(&selected, family, text, weight, italic);
-        return selected;
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (weight, italic);

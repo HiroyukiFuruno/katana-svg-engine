@@ -31,11 +31,6 @@ pub(in crate::markdown::svg_rasterize) use system::platform;
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_font_known_admission.rs"]
 mod admission;
-#[cfg(target_os = "macos")]
-#[path = "svg_rasterize_html_cjk_admission_scope.rs"]
-mod cjk_admission_scope;
-#[cfg(target_os = "macos")]
-pub(in crate::markdown::svg_rasterize) use cjk_admission_scope::CjkAdmissionScope;
 #[path = "svg_rasterize_html_font_discovery.rs"]
 mod discovery;
 #[path = "svg_rasterize_html_font_discovery_cache.rs"]
@@ -81,15 +76,7 @@ impl HtmlFontDatabaseCache {
 }
 
 pub(in super::super) fn html_rasterizer_options(markup: &str) -> usvg::Options<'static> {
-    let request = HtmlFontRequest::from_markup(markup);
-    #[cfg(target_os = "macos")]
-    let database = if let Some(selected) = discovery_cache::equivalent_cjk(&request) {
-        selected.database
-    } else {
-        html_font_db_for_request(html_font_cache(), request)
-    };
-    #[cfg(not(target_os = "macos"))]
-    let database = html_font_db_for_request(html_font_cache(), request);
+    let database = html_font_db_for_markup(markup);
     #[cfg(target_os = "macos")]
     let (database, use_native_outline) = {
         let extended = crate::markdown::svg_rasterize::native_html_faces::apply(markup, &database);
@@ -107,7 +94,6 @@ pub(in super::super) fn html_rasterizer_options(markup: &str) -> usvg::Options<'
     options
 }
 
-#[cfg(test)]
 pub(in super::super) fn html_font_db_for_markup(markup: &str) -> Arc<usvg::fontdb::Database> {
     html_font_db_for_request(html_font_cache(), HtmlFontRequest::from_markup(markup))
 }
