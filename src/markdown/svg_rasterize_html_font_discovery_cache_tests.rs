@@ -190,7 +190,7 @@ fn different_requests_reuse_a_verified_mapping_and_lru_eviction_releases_it() ->
 
 #[cfg(target_os = "macos")]
 #[test]
-fn eager_database_reuses_verified_mapping_without_changing_face_order() -> Result<(), String> {
+fn eager_database_keeps_file_sources_without_changing_face_order() -> Result<(), String> {
     let mut cache = HtmlFontDatabaseCache {
         entries: VecDeque::new(),
     };
@@ -209,15 +209,12 @@ fn eager_database_reuses_verified_mapping_without_changing_face_order() -> Resul
         assert_eq!(actual.stretch, expected.stretch);
         assert_eq!(actual.monospaced, expected.monospaced);
     }
-    assert!(faces.iter().any(|face| match &face.source {
-        Source::SharedFile(path, data) => owned.iter().any(|(source, weak)| {
-            source == path
-                && weak
-                    .upgrade()
-                    .is_some_and(|known| Arc::ptr_eq(&known, data))
-        }),
-        _ => false,
-    }));
+    assert!(faces.iter().any(|face| matches!(
+        &face.source, Source::File(path) if owned.iter().any(|(source, _)| source == path)
+    )));
+    assert!(faces.iter().all(|face| !matches!(
+        &face.source, Source::SharedFile(path, _) if owned.iter().any(|(source, _)| source == path)
+    )));
     Ok(())
 }
 
