@@ -30,7 +30,7 @@ pub(super) fn render_if_supported_at_origin(
     node: &usvg::Path,
     transform: Transform,
     pixmap: &mut PixmapMut<'_>,
-    origin: Option<super::TileContext>,
+    origin: Option<super::TileContext<'_>>,
 ) -> Result<bool, String> {
     if !node.is_visible() {
         return Ok(true);
@@ -59,7 +59,7 @@ fn render_selected(
     pixmap: &mut PixmapMut<'_>,
     prepared: &PreparedPath,
     transform: Transform,
-    origin: Option<super::TileContext>,
+    origin: Option<super::TileContext<'_>>,
 ) -> Result<(), String> {
     if let Some(origin) = origin.filter(|_| tile::has_curve(node)) {
         tile::render(pixmap, node, prepared, transform, origin)

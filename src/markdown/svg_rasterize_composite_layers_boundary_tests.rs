@@ -79,6 +79,7 @@ fn clipped_group_rejects_tile_origin_overflow_without_painting() -> Result<(), S
             Some(super::super::TileContext {
                 origin,
                 frame: (SIZE as i32, SIZE),
+                scratch: &std::cell::RefCell::default(),
             }),
         );
         assert_eq!(result.err().as_deref(), Some("SVG crop origin overflow"));
