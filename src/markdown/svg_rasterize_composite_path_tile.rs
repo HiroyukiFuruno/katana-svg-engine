@@ -31,7 +31,7 @@ pub(super) fn render(
     node: &usvg::Path,
     path: &PreparedPath,
     transform: Transform,
-    context: super::super::TileContext,
+    context: super::super::TileContext<'_>,
 ) -> Result<(), String> {
     let Some(bounds) = node.stroke_bounding_box().transform(transform) else {
         return render_prepared_path(target, path, transform, node.paint_order());
@@ -50,7 +50,11 @@ pub(super) fn render(
         area,
         affected,
     };
-    render_tiles(target, &state)
+    let mut scratch = context.scratch.borrow_mut();
+    let scratch = scratch.get_or_insert_with(|| {
+        super::super::TileScratch::new(TILE_SIZE as usize * TILE_SIZE as usize * CHANNELS)
+    });
+    render_tiles(target, &state, scratch.as_mut())
 }
 
 struct RenderState<'a> {
@@ -62,15 +66,18 @@ struct RenderState<'a> {
     affected: Rect,
 }
 
-fn render_tiles(target: &mut PixmapMut<'_>, state: &RenderState<'_>) -> Result<(), String> {
-    let mut scratch = vec![0; TILE_SIZE as usize * TILE_SIZE as usize * CHANNELS];
+fn render_tiles(
+    target: &mut PixmapMut<'_>,
+    state: &RenderState<'_>,
+    scratch: &mut [u8],
+) -> Result<(), String> {
     let (first, last) = tile_origins(
         state.affected.top,
         state.affected.bottom,
         state.frame.bottom,
     );
     for y in (first..=last).step_by(TILE_STEP as usize) {
-        render_tile_row(target, state, y, &mut scratch)?;
+        render_tile_row(target, state, y, scratch)?;
     }
     Ok(())
 }

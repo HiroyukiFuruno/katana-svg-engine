@@ -1,5 +1,6 @@
 use super::{Rect, TILE_BORDER, TILE_SIZE, TILE_STEP, coverage, has_curve, tile_origins};
 use resvg::usvg;
+use std::cell::RefCell;
 use tiny_skia::{Color, Pixmap, Transform};
 
 const WIDTH: u32 = 512;
@@ -82,6 +83,7 @@ fn nested_crop_origins_accumulate_in_frame_pixels() -> Result<(), String> {
     let context = super::super::super::TileContext {
         origin: (0, 0),
         frame: (WIDTH as i32, HEIGHT),
+        scratch: &RefCell::default(),
     };
     let outer = tiny_skia::IntRect::from_xywh(10, 20, 400, 100).ok_or("invalid outer crop")?;
     let inner = tiny_skia::IntRect::from_xywh(30, 5, 300, 80).ok_or("invalid inner crop")?;
@@ -159,6 +161,7 @@ fn cropped_curve_keeps_frame_tile_origin_and_transparent_backdrop() -> Result<()
     let tree = usvg::Tree::from_str(CURVE, &usvg::Options::default()).map_err(|e| e.to_string())?;
     let node = path(&tree)?;
     for scale in [1.0, 1.5] {
+        let scratch = RefCell::default();
         let mut full = canvas(WIDTH)?;
         let mut cropped = canvas(WIDTH - CROP_X)?;
         let transform = Transform::from_scale(scale, scale);
@@ -166,15 +169,30 @@ fn cropped_curve_keeps_frame_tile_origin_and_transparent_backdrop() -> Result<()
             node,
             transform,
             &mut full.as_mut(),
-            Some(frame_context(0)),
+            Some(frame_context(0, &scratch)),
         )?;
+        let address = scratch
+            .borrow_mut()
+            .as_mut()
+            .ok_or("tile work buffer missing")?
+            .as_mut()
+            .as_ptr();
         let local = Transform::from_translate(-(CROP_X as f32), 0.0).pre_concat(transform);
         super::super::render_if_supported_at_origin(
             node,
             local,
             &mut cropped.as_mut(),
-            Some(frame_context(CROP_X as i32)),
+            Some(frame_context(CROP_X as i32, &scratch)),
         )?;
+        assert_eq!(
+            scratch
+                .borrow_mut()
+                .as_mut()
+                .ok_or("tile work buffer missing after reuse")?
+                .as_mut()
+                .as_ptr(),
+            address
+        );
         assert_crop_equal(&full, &cropped);
     }
     Ok(())
@@ -193,7 +211,7 @@ fn curve_with_overflowing_transformed_bounds_uses_untiled_renderer() -> Result<(
         node,
         transform,
         &mut tiled.as_mut(),
-        Some(frame_context(0)),
+        Some(frame_context(0, &RefCell::default())),
     )?);
     assert!(super::super::render_if_supported_at_origin(
         node,
@@ -209,13 +227,15 @@ fn curve_with_overflowing_transformed_bounds_uses_untiled_renderer() -> Result<(
 fn offscreen_curve_leaves_translucent_backdrop_unchanged() -> Result<(), String> {
     let tree = usvg::Tree::from_str(CURVE, &usvg::Options::default()).map_err(|e| e.to_string())?;
     let mut pixels = canvas(WIDTH)?;
+    let scratch = RefCell::default();
     let original = pixels.data().to_vec();
     assert!(super::super::render_if_supported_at_origin(
         path(&tree)?,
         Transform::from_translate(1000.0, 0.0),
         &mut pixels.as_mut(),
-        Some(frame_context(0)),
+        Some(frame_context(0, &scratch)),
     )?);
+    assert!(scratch.borrow().is_none());
     assert_eq!(pixels.data(), original);
     Ok(())
 }
@@ -229,6 +249,7 @@ fn overflowing_tile_origin_returns_error_without_changing_pixels() -> Result<(),
         let context = super::super::super::TileContext {
             origin,
             frame: (WIDTH as i32, HEIGHT),
+            scratch: &RefCell::default(),
         };
         let result = super::super::render_if_supported_at_origin(
             path(&tree)?,
@@ -257,10 +278,14 @@ fn tile_frame_rejects_height_outside_signed_coordinates() -> Result<(), String> 
     Ok(())
 }
 
-fn frame_context(x: i32) -> super::super::super::TileContext {
+fn frame_context(
+    x: i32,
+    scratch: &RefCell<Option<super::super::super::TileScratch>>,
+) -> super::super::super::TileContext<'_> {
     super::super::super::TileContext {
         origin: (x, 0),
         frame: (WIDTH as i32, HEIGHT),
+        scratch,
     }
 }
 

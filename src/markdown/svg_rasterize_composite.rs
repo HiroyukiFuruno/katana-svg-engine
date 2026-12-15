@@ -1,5 +1,6 @@
 use super::provenance::AuthoredClipInfo;
 use resvg::usvg;
+use std::cell::RefCell;
 use tiny_skia::Transform;
 #[path = "svg_rasterize_composite_groups.rs"]
 mod groups;
@@ -21,9 +22,37 @@ pub(crate) use text::TextRasterizer;
 pub(crate) struct SvgCompositeRenderer;
 
 #[derive(Clone, Copy)]
-struct TileContext {
+struct TileContext<'a> {
     origin: (i32, i32),
     frame: (i32, u32),
+    scratch: &'a RefCell<Option<TileScratch>>,
+}
+
+enum TileScratch {
+    #[cfg(target_os = "macos")]
+    Mapped(memmap2::MmapMut),
+    Heap(Vec<u8>),
+}
+
+impl TileScratch {
+    fn new(size: usize) -> Self {
+        // macOSではこの一時領域を描画終了時にOSへ返す。
+        #[cfg(target_os = "macos")]
+        if let Ok(mapping) = memmap2::MmapMut::map_anon(size) {
+            return Self::Mapped(mapping);
+        }
+        Self::Heap(vec![0; size])
+    }
+}
+
+impl AsMut<[u8]> for TileScratch {
+    fn as_mut(&mut self) -> &mut [u8] {
+        match self {
+            #[cfg(target_os = "macos")]
+            Self::Mapped(mapping) => mapping,
+            Self::Heap(bytes) => bytes,
+        }
+    }
 }
 
 fn pixmap_width(pixmap: &tiny_skia::PixmapMut<'_>) -> i32 {
@@ -31,7 +60,7 @@ fn pixmap_width(pixmap: &tiny_skia::PixmapMut<'_>) -> i32 {
     pixmap.width() as i32
 }
 
-impl TileContext {
+impl TileContext<'_> {
     fn cropped(self, crop: tiny_skia::IntRect) -> Result<Self, String> {
         let x = self
             .origin
@@ -90,9 +119,11 @@ fn render_root_children(
     text_rasterizer: Option<&dyn TextRasterizer>,
 ) -> Result<(), String> {
     let needs_authored_clip_ids = SvgCompositeRenderer::needs_authored_clip_ids(tree);
+    let scratch = RefCell::default();
     let origin = Some(TileContext {
         origin: (0, 0),
         frame: (pixmap_width(pixmap), pixmap.height()),
+        scratch: &scratch,
     });
     match text_rasterizer {
         Some(text_rasterizer) => render_children_at_origin(
@@ -167,7 +198,7 @@ fn render_traversable_group(
     pixmap: &mut tiny_skia::PixmapMut<'_>,
     authored_clip_info: &AuthoredClipInfo,
     text_rasterizer: Option<&dyn TextRasterizer>,
-    origin: Option<TileContext>,
+    origin: Option<TileContext<'_>>,
 ) -> Result<(), String> {
     let child_transform = transform.pre_concat(group.transform());
     let clip = group.clip_path();

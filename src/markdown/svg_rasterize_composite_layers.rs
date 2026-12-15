@@ -38,7 +38,7 @@ pub(super) fn render_group_with_viewport_clip(
     pixmap: &mut tiny_skia::PixmapMut<'_>,
     authored_clip_info: &AuthoredClipInfo,
     text_rasterizer: Option<&dyn TextRasterizer>,
-    origin: Option<super::TileContext>,
+    origin: Option<super::TileContext<'_>>,
 ) -> Result<(), String> {
     let Some(clip) = clip else {
         return render_children_at_origin(
@@ -82,7 +82,7 @@ fn render_cropped_group(
     pixmap: &mut tiny_skia::PixmapMut<'_>,
     authored_clip_info: &AuthoredClipInfo,
     text_rasterizer: Option<&dyn TextRasterizer>,
-    origin: Option<super::TileContext>,
+    origin: Option<super::TileContext<'_>>,
 ) -> Result<(), String> {
     let mut composited = crop_pixmap(pixmap, rect)?;
     #[cfg(all(any(test, feature = "test-support"), target_os = "macos"))]

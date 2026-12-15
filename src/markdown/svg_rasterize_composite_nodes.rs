@@ -26,7 +26,7 @@ pub(super) fn render_children_at_origin(
     pixmap: &mut tiny_skia::PixmapMut<'_>,
     authored_clip_info: &AuthoredClipInfo,
     text_rasterizer: Option<&dyn TextRasterizer>,
-    origin: Option<super::TileContext>,
+    origin: Option<super::TileContext<'_>>,
 ) -> Result<(), String> {
     for child in group.children() {
         render_node(
@@ -47,7 +47,7 @@ fn render_node(
     pixmap: &mut tiny_skia::PixmapMut<'_>,
     authored_clip_info: &AuthoredClipInfo,
     text_rasterizer: Option<&dyn TextRasterizer>,
-    origin: Option<super::TileContext>,
+    origin: Option<super::TileContext<'_>>,
 ) -> Result<(), String> {
     match node {
         usvg::Node::Text(text) => {
@@ -74,7 +74,7 @@ fn render_path_node(
     path_node: &usvg::Path,
     transform: Transform,
     pixmap: &mut tiny_skia::PixmapMut<'_>,
-    origin: Option<super::TileContext>,
+    origin: Option<super::TileContext<'_>>,
 ) -> Result<(), String> {
     if path::render_if_supported_at_origin(path_node, transform, pixmap, origin)? {
         #[cfg(all(any(test, feature = "test-support"), target_os = "macos"))]
