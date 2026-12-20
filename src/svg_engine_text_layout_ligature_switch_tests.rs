@@ -3,9 +3,8 @@ use rstest::rstest;
 use std::sync::Arc;
 
 const SANS: &[u8] = include_bytes!("../assets/fonts/NotoSans-Regular.ttf");
-const MONO: &[u8] = include_bytes!(
-    "../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/NotoMono-Regular.ttf"
-);
+const MONO: &[u8] =
+    include_bytes!("../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/NotoMono-Regular.ttf");
 
 #[rstest]
 #[case::ligature("fi")]
