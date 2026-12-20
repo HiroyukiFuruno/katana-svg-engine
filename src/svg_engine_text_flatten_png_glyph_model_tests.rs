@@ -9,9 +9,8 @@ mod colr_failure_tests;
 const CBDT_FONT: &[u8] = include_bytes!(
     "../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/NotoColorEmojiCBDT.subset.ttf"
 );
-const SBIX_FONT: &[u8] = include_bytes!(
-    "../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/CFF-and-SBIX.otf"
-);
+const SBIX_FONT: &[u8] =
+    include_bytes!("../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/CFF-and-SBIX.otf");
 const CBDT_CHARACTER: char = '😀';
 const SBIX_CHARACTER: char = 'A';
 const ZERO_DIMENSION: u32 = 0;

@@ -2,9 +2,8 @@ use super::super::{FONT, TestResult, font_fixture_tests::fixture_database, reque
 use rustybuzz::ttf_parser::{Face, Tag};
 use std::sync::Arc;
 
-const VARIABLE_FONT: &[u8] = include_bytes!(
-    "../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/RobotoFlex.subset.ttf"
-);
+const VARIABLE_FONT: &[u8] =
+    include_bytes!("../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/RobotoFlex.subset.ttf");
 const EMOJI_FONT: &[u8] = include_bytes!(
     "../tests/svg-engine-fixtures/upstream/resvg/tests/fonts/NotoColorEmojiCBDT.subset.ttf"
 );

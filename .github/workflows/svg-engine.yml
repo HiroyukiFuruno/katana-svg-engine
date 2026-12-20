@@ -37,6 +37,8 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes fonts-ipafont-gothic fonts-noto-cjk libfontconfig-dev libfreetype-dev
       - run: cargo fmt --all -- --check
+      - run: python scripts/svg_format.py
+      - run: python -m unittest discover -s scripts -p test_svg_format.py
       - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --locked --workspace --all-features
 
@@ -48,10 +50,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - run: python3 node_modules/katana-render-validation/scripts/source-quality/file_length_test.py
+      - name: Check changed SVG and Bridge source lengths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 scripts/implementation_length.py --mode changed --base "$BASE"
       - name: Run inherited marker capture and artifact validation regressions
         run: >-
           bun test --path-ignore-patterns 'tmp/**'
