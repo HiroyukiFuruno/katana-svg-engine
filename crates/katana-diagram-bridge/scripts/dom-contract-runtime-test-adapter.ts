@@ -1,3 +1,4 @@
+import { createContext, runInContext } from "node:vm";
 import path from "node:path";
 import { RuntimeBundleDefinition, type RuntimeBundleName } from "./bundle/runtime_bundle";
 import { RuntimeRollupBundler } from "./bundle/runtime-rollup-bundler";
@@ -19,4 +20,12 @@ export function loadSharedDomRuntime(name: RuntimeBundleName): Promise<string> {
   const generated = new RuntimeRollupBundler(OWNER_ROOT).bundle(definition);
   cache.set(name, generated);
   return generated;
+}
+
+export function createDomProbe(program: string) {
+  return function probe<T>(script: string): T {
+    const context = createContext({});
+    runInContext(program, context);
+    return runInContext(`(() => { ${script} })()`, context) as T;
+  };
 }

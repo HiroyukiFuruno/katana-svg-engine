@@ -80,12 +80,14 @@
     {
       "path": "dom_css_style.js",
       "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_css_style.js",
-      "sha256": "8c96705073f09326ddd8443a4f1832d0f499a738ecbf17840955fd9c3648ce76"
+      "sourceSha256": "8c96705073f09326ddd8443a4f1832d0f499a738ecbf17840955fd9c3648ce76",
+      "sha256": "c3df44862e2970e5e635c99965424bcdc9c76a55d09637604b96313081a9012f"
     },
     {
       "path": "dom_computed_style.js",
       "source": "crates/katana-render-runtime/src/markdown/mermaid_renderer/js_runtime/dom_computed_style.js",
-      "sha256": "969631213c8162c863c9dcf5dd8884df4379e5ded95e3d152088fa518300ba9a"
+      "sourceSha256": "969631213c8162c863c9dcf5dd8884df4379e5ded95e3d152088fa518300ba9a",
+      "sha256": "9caf5657ca7a087ed5a8997274d859e9683284260bc05add7aead784ebb7ae73"
     },
     {
       "path": "svg_path_bezier_bounds.js",

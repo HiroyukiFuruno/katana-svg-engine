@@ -95,6 +95,10 @@ jobs:
         run: >-
           bun test --path-ignore-patterns 'tmp/**'
           ./scripts/dom_css_font_variables_contract_test.ts
+          ./scripts/dom_css_font_variable_resolution_test.ts
           ./scripts/dom_css_priority_contract_test.ts
+          ./scripts/dom_stylesheet_discovery_contract_test.ts
           ./scripts/dom_plain_text_measure_contract_test.ts
+          ./scripts/dom_svg_text_metric_contract_test.ts
+          ./scripts/dom_svg_font_size_contract_test.ts
           ./scripts/dom_svg_bbox_visibility_contract_test.ts
