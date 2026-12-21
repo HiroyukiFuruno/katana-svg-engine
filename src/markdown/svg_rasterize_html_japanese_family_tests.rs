@@ -1,6 +1,34 @@
 use crate::markdown::svg_rasterize::{HtmlFontStyle, SvgRasterizeOps as Renderer};
 
 #[test]
+fn missing_symbol_uses_native_fallback_in_both_paint_and_measurement() -> Result<(), String> {
+    let size = 11.34;
+    let family = "Helvetica Neue, Arial, Hiragino Kaku Gothic ProN, sans-serif";
+    let sample = "▸";
+    let width = |name| {
+        Renderer::measure_html_text(sample, name, size, 400, false, 0.0, None)
+            .map_err(|error| error.to_string())
+    };
+    let actual = width(family)?;
+    assert!((actual - width("Lucida Grande")?).abs() < 0.01, "{actual}");
+    assert!((actual - 6.015625).abs() < 0.02, "{actual}");
+    let style = HtmlFontStyle {
+        family,
+        size,
+        weight: 400,
+        italic: false,
+        language: Some("ja"),
+    };
+    let runs = Renderer::html_text_paint_runs(sample, style).ok_or("no paint runs")?;
+    let run = runs.first().ok_or("no marker")?;
+    assert_eq!(run.text, sample);
+    assert_eq!(run.family, "Lucida Grande");
+    assert_eq!(actual, width(&run.family)?);
+    assert!((width("Apple Symbols")? - 5.359375).abs() < 0.02);
+    Ok(())
+}
+
+#[test]
 fn japanese_initial_and_authored_families_are_distinct() {
     for (css, expected) in [
         (None, Some("Hiragino Kaku Gothic ProN, sans-serif")),

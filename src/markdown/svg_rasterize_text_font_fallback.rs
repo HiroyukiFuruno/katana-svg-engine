@@ -96,7 +96,24 @@ pub(super) fn matching_fallback_regular(
 ) -> (Option<usvg::fontdb::ID>, bool) {
     #[cfg(not(target_os = "macos"))]
     let _ = interface_face_is_required;
-    scan_fallback_faces(
+    // 計測と描画で同じ代替書体を選び、途中で照合できなかった結果は再利用しない。
+    #[cfg(target_os = "macos")]
+    let cacheable = {
+        let (preferred, cacheable) = super::platform_fallback::select(
+            database,
+            base_face_id,
+            character,
+            attributes,
+            &mut probe,
+        );
+        if preferred.is_some() {
+            return (preferred, cacheable);
+        }
+        cacheable
+    };
+    #[cfg(not(target_os = "macos"))]
+    let cacheable = true;
+    let (selected, regular_cacheable) = scan_fallback_faces(
         database,
         base_face_id,
         character,
@@ -112,7 +129,8 @@ pub(super) fn matching_fallback_regular(
             }
             probe(id, glyph)
         },
-    )
+    );
+    (selected, cacheable && regular_cacheable)
 }
 
 #[cfg(target_os = "macos")]

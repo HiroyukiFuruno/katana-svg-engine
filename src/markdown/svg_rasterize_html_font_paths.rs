@@ -132,6 +132,8 @@ pub(super) const EMOJI_FONT_PATHS: &[&str] = &[
 ];
 
 pub(super) const UNICODE_FALLBACK_FONT_PATHS: &[&str] = &[
+    // CoreText が記号に選ぶ書体を、計測と描画の両方の候補に含める。
+    "/System/Library/Fonts/LucidaGrande.ttc",
     "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
     "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",

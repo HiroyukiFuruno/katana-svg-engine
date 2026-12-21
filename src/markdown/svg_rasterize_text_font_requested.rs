@@ -1,5 +1,5 @@
 #[cfg(target_os = "macos")]
-use super::{AliasProbe, platform_fallback, system_ui_bold_alias};
+use super::{AliasProbe, system_ui_bold_alias};
 use super::{FallbackAttributes, matching_fallback_regular, usvg};
 
 pub(in crate::markdown::svg_rasterize::text_shaping) fn matching_fallback_with_request(
@@ -15,7 +15,7 @@ pub(in crate::markdown::svg_rasterize::text_shaping) fn matching_fallback_with_r
             Ok(value) => value,
             Err(result) => return result,
         };
-    matching_requested_regular(
+    matching_fallback_regular(
         database,
         base_face_id,
         character,
@@ -23,36 +23,6 @@ pub(in crate::markdown::svg_rasterize::text_shaping) fn matching_fallback_with_r
         require_non_interface,
         |id, glyph| probe_requested_face(database, id, glyph, &mut probe),
     )
-}
-
-fn matching_requested_regular(
-    database: &usvg::fontdb::Database,
-    base_face_id: usvg::fontdb::ID,
-    character: char,
-    attributes: FallbackAttributes,
-    require_non_interface: bool,
-    mut probe: impl FnMut(usvg::fontdb::ID, char) -> Option<bool>,
-) -> (Option<usvg::fontdb::ID>, bool) {
-    #[cfg(target_os = "macos")]
-    let cacheable = {
-        let (preferred, cacheable) =
-            platform_fallback::select(database, base_face_id, character, attributes, &mut probe);
-        if preferred.is_some() {
-            return (preferred, cacheable);
-        }
-        cacheable
-    };
-    #[cfg(not(target_os = "macos"))]
-    let cacheable = true;
-    let (selected, regular_cacheable) = matching_fallback_regular(
-        database,
-        base_face_id,
-        character,
-        attributes,
-        require_non_interface,
-        &mut probe,
-    );
-    (selected, cacheable && regular_cacheable)
 }
 
 fn probe_requested_face(
