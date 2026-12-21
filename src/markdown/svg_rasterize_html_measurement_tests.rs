@@ -41,6 +41,16 @@ fn html_measurement_public_routes_use_the_real_svg_owner() {
     let _ = SvgRasterizeOps::html_control_arial_family();
     let _ = SvgRasterizeOps::localized_html_sans_serif("ja");
     let _ = SvgRasterizeOps::localized_html_font_family("sans-serif", "Noto Sans");
+    assert_eq!(
+        SvgRasterizeOps::html_line_metrics_for_style("fixture", style),
+        SvgRasterizeOps::html_line_metrics(
+            "fixture",
+            style.family,
+            style.size,
+            style.weight,
+            false
+        )
+    );
     let _ = SvgRasterizeOps::html_text_baseline_for_text(
         "fixture日本語",
         style.family,

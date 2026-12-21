@@ -94,6 +94,15 @@ impl SvgRasterizeOps {
             normal_line_height,
         )
     }
+    /// 描画と同じ言語・書体の選択を使って、行の上端と下端までの距離を返す。
+    pub fn html_line_metrics_for_style(text: &str, style: HtmlFontStyle<'_>) -> Option<(f32, f32)> {
+        #[cfg(target_os = "macos")]
+        if let Some(plan) = text_shaping::NativeHtmlRunPlan::build(text, style) {
+            return plan.line_metrics(style.size);
+        }
+        Self::html_line_metrics(text, style.family, style.size, style.weight, style.italic)
+    }
+
     pub fn html_line_metrics(
         text: &str,
         font_family: &str,
@@ -153,3 +162,7 @@ impl SvgRasterizeOps {
 #[cfg(test)]
 #[path = "svg_rasterize_html_measurement_tests.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "svg_rasterize_html_system_ui_tests.rs"]
+mod system_ui_tests;

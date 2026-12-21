@@ -15,6 +15,25 @@ const WEB_ASCENT_ADJUSTMENT: f32 = 0.15;
 pub(super) struct NativeFonts;
 
 impl PlatformFontStrategy for NativeFonts {
+    #[cfg(target_os = "macos")]
+    fn html_system_ui_substitute(
+        &self,
+        language: Option<&str>,
+        postscript: &str,
+    ) -> Option<&'static str> {
+        // Chromeの日本語本文と英語文書中の日本語では、同じ文字でも実書体が異なる。
+        if let Some(lang) = language.filter(|value| !value.is_empty())
+            && !lang.split('-').next()?.eq_ignore_ascii_case("ja")
+        {
+            return None;
+        }
+        match postscript {
+            ".HiraKakuInterface-W4" => Some("HiraKakuProN-W3"),
+            ".HiraKakuInterface-W6" => Some("HiraKakuProN-W6"),
+            _ => None,
+        }
+    }
+
     #[cfg(windows)]
     fn compatible_named_family(&self, requested: &str) -> Option<&'static str> {
         requested

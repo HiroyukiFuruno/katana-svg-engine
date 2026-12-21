@@ -8,6 +8,25 @@ use super::super::{FontShape, cached_shaped_run_with_trim};
 use super::{RunFace, RunPlan, SelectedFace};
 
 impl RunPlan {
+    pub(in crate::markdown::svg_rasterize) fn line_metrics(&self, size: f32) -> Option<(f32, f32)> {
+        let size = super::super::effective_html_font_size(size);
+        let mut ascent = 0_f32;
+        let mut descent = 0_f32;
+        for run in &self.runs {
+            // 各代替書体は独立のデータベースを持つため、IDだけでは書体を特定できない。
+            let (database, id) = match &run.face {
+                RunFace::Existing(id) => (&self.database, *id),
+                RunFace::Native(face) => (&face.database, face.id),
+            };
+            let (above, below) = super::super::line_metrics::observed_line_metrics_for_face(
+                database, id, size, false,
+            )?;
+            ascent = ascent.max(above);
+            descent = descent.max(below);
+        }
+        (ascent + descent > 0.0).then_some((ascent, descent))
+    }
+
     pub(in crate::markdown::svg_rasterize) fn advance(
         &self,
         shape: FontShape,
