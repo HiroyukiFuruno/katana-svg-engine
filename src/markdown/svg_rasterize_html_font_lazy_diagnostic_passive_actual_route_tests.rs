@@ -153,3 +153,39 @@ fn assert_final_glyph_evidence(audit: &serde_json::Value, svg: &str) -> Result<(
     assert_eq!(audit["finalGlyphDropped"], 0);
     Ok(())
 }
+
+#[test]
+fn actual_font_audit_tracks_only_the_adopted_hiragino_tree() -> Result<(), String> {
+    for text in ["loaded", "日本語"] {
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="160" height="32"><text x="2" y="24" font-family="Hiragino Kaku Gothic ProN" font-size="20">{text}</text></svg>"#
+        );
+        let baseline = rasterize_normally(&svg)?;
+        let observer = super::super::raster_observer::Scope::enter();
+        let (rendered, audit) = rasterize_with_audit(&svg, assert_audit_callback_state)?;
+        assert_same_raster(&baseline, &rendered?);
+        let snapshot = observer.snapshot();
+        assert_eq!(snapshot.dropped(), 0);
+        if text.is_ascii() {
+            assert!(snapshot.events().iter().any(|event| {
+                event["route"] == "known_probe" && event["actualFace"]["sourceKind"] == "Binary"
+            }));
+            assert!(
+                snapshot
+                    .events()
+                    .iter()
+                    .any(|event| event["route"] == "eager_reparse")
+            );
+        }
+        assert_eq!(audit["errors"], serde_json::json!([]));
+        assert_eq!(audit["dropped"], 0);
+        let faces = audit["faces"].as_array().ok_or("missing faces")?;
+        assert_eq!(faces.len(), 1);
+        assert_eq!(faces[0]["post_script_name"], "HiraKakuProN-W3");
+        assert!(faces[0]["stamp"].is_string());
+        assert!(faces[0]["bytes_sha256"].is_string());
+        assert_eq!(audit["finalGlyphErrors"], serde_json::json!([]));
+        assert_final_glyph_evidence(&audit, &svg)?;
+    }
+    Ok(())
+}
