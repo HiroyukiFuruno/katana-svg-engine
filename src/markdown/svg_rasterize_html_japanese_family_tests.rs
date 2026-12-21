@@ -77,12 +77,25 @@ fn absent_monospace_does_not_introduce_a_face() {
     assert_eq!(database.faces().count(), 0);
 }
 
+fn osaka_mono_available() -> bool {
+    use objc2_core_foundation::{CFArray, CFRetained, CFString};
+    use objc2_core_text::CTFontManagerCopyAvailablePostScriptNames;
+
+    // 利用可否の確認で未導入のフォントを有効化すると、描画側の検査条件まで変わる。
+    // SAFETY: このAPIが返す配列の各要素はPostScript名を表すCFString。
+    let names: CFRetained<CFArray<CFString>> =
+        unsafe { CFRetained::cast_unchecked(CTFontManagerCopyAvailablePostScriptNames()) };
+    let expected = CFString::from_str("Osaka-Mono");
+    (0..names.len())
+        .filter_map(|index| names.get(index))
+        .any(|name| *name == *expected)
+}
+
 #[test]
 fn japanese_monospace_paints_with_the_measured_face() -> Result<(), String> {
     let family = Renderer::resolve_html_font_family(Some("monospace"), Some("ja"))
         .ok_or("missing family")?;
-    let osaka = core_text::font::new_from_name("Osaka-Mono", 16.0)
-        .is_ok_and(|font| font.postscript_name() == "Osaka-Mono");
+    let osaka = osaka_mono_available();
     let style = HtmlFontStyle {
         family: &family,
         size: 16.0,
