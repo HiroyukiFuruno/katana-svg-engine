@@ -1,6 +1,6 @@
 [package]
 name = "katana-svg-engine"
-version = "0.4.42"
+version = "0.4.43"
 edition = "2024"
 rust-version = "1.96.0"
 license = "MIT OR Apache-2.0"
@@ -36,7 +36,7 @@ path = "src/lib.rs"
 test-support = ["katana-render-support/test-support"]
 
 [dependencies]
-katana-render-support = "=0.1.0"
+katana-render-support = "0.1.0"
 base64 = "0.23"
 bytemuck = "1.25"
 cssparser = "0.38"
@@ -49,23 +49,23 @@ harfrust = "0.16.2"
 image-webp = "0.2.5"
 imagesize = "0.15"
 icu_properties = "2.4.0"
-kurbo = "=0.13.2"
+kurbo = "0.13.2"
 log = "0.4"
 moka = { version = "0.12.16", features = ["sync"] }
-read-fonts = { version = "=0.47.0", default-features = false }
+read-fonts = { version = "0.47.0", default-features = false }
 roxmltree = "0.21.3"
 rgb = "0.8"
 rustybuzz = "0.20.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
-simplecss = "=0.2.2"
+simplecss = "0.2.2"
 siphasher = "1"
 skrifa = "^0.50"
 strict-num = "0.2.0"
 # 同梱usvgはShaperDataとGlyphBufferを使用する。HTMLのharfrustとは公開APIが異なる。
-svg_harfrust = { package = "harfrust", version = "=0.12.0" }
-svgtypes = "=0.16.2"
+svg_harfrust = { package = "harfrust", version = "0.12.0" }
+svgtypes = "0.16.2"
 tiny-skia = "0.12"
 tiny-skia-path = "0.12"
 thiserror = "2"
@@ -73,39 +73,38 @@ unicode-bidi = "0.3"
 unicode-script = "0.5"
 unicode-vo = "0.1"
 xmlwriter = "0.1"
-# 0.5.17では同梱SVGのJPEG画像9件で色成分が変わるため、検証済みの復号結果を保持する。
-zune-jpeg = "=0.5.15"
+zune-jpeg = "0.5.17"
 
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 nix = { version = "0.32.0", default-features = false, features = ["fs", "mount"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
-skia-safe = { version = "=0.159.0", default-features = false, features = ["binary-cache", "pdf"] }
+skia-safe = { version = "0.159.0", default-features = false, features = ["binary-cache", "pdf"] }
 
 [target.'cfg(windows)'.dependencies]
-fontique = { version = "=0.14.0", default-features = false, features = ["system"] }
-same-file = "=1.0.6"
+fontique = { version = "0.14.0", default-features = false, features = ["system"] }
+same-file = "1.0.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-fontique = { version = "=0.14.0", default-features = false, features = ["std"] }
-memmap2 = "=0.9.12"
-objc2 = { version = "=0.6.5", default-features = false, features = ["std"] }
-objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFArray", "CFLocale", "CFString", "CFURL"] }
-objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["CGPath"] }
-objc2-core-text = { version = "=0.3.2", default-features = false, features = ["CTFont", "CTFontDescriptor", "CTFontManager", "CTFontTraits", "objc2-core-graphics"] }
-reflink-copy = "=0.1.34"
-tempfile = "=3.27.0"
+fontique = { version = "0.14.0", default-features = false, features = ["std"] }
+memmap2 = "0.9.12"
+objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFArray", "CFLocale", "CFString", "CFURL"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGPath"] }
+objc2-core-text = { version = "0.3.2", default-features = false, features = ["CTFont", "CTFontDescriptor", "CTFontManager", "CTFontTraits", "objc2-core-graphics"] }
+reflink-copy = "0.1.34"
+tempfile = "3.27.0"
 write-fonts = { version = "0.56", default-features = false, features = ["read"] }
 
 [dev-dependencies]
-env_logger = { version = "=0.11.13", default-features = false }
+env_logger = { version = "0.11.13", default-features = false }
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 imageproc = { version = "0.27.0", default-features = false }
-katana-render-support = { version = "=0.1.0", features = ["test-support"] }
+katana-render-support = { version = "0.1.0", features = ["test-support"] }
 rstest = { version = "0.29.1", default-features = false }
-tempfile = "=3.27.0"
+tempfile = "3.27.0"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-core-graphics = "=0.25.0"
-core-foundation = "=0.10.1"
-core-text = "=22.0.0"
+core-graphics = "0.25.0"
+core-foundation = "0.10.1"
+core-text = "22.0.0"

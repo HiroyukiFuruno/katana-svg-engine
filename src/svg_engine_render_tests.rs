@@ -19,6 +19,8 @@ mod filter_shadow_tests;
 mod input_contract;
 #[path = "svg_engine_render_inventory_tests.rs"]
 mod inventory;
+#[path = "svg_engine_render_jpeg_tests.rs"]
+mod jpeg;
 #[path = "svg_engine_render_marker_tests.rs"]
 mod marker;
 #[path = "svg_engine_render_marker_clip_mask_tests.rs"]
@@ -107,6 +109,9 @@ enum Mode<'a> {
 }
 
 fn assert_reference(input: &Path, mode: Mode<'_>) -> Result<(), String> {
+    if jpeg::is_member(input) {
+        return jpeg::verify(input);
+    }
     if pattern_correction::is_member(input) {
         let bytes = std::fs::read(input).map_err(|error| error.to_string())?;
         let pixmap = render(&parse_source(input, &bytes)?, mode)?;
