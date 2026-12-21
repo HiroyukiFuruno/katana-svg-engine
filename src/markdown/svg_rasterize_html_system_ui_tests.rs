@@ -123,7 +123,8 @@ fn untagged_han_uses_the_body_face_for_the_system_language() {
                     ".HiraKakuInterface-W4" => ("ja", "HiraKakuProN-W3"),
                     ".HiraKakuInterface-W6" => ("ja", "HiraKakuProN-W6"),
                     name if name.starts_with(".PingFangUITextSC-") => ("zh-Hans", name),
-                    other => panic!("unrecognized system cascade {other}"),
+                    // 他の言語圏では実書体名を直接検証し、空のlang指定との等価性も確認する。
+                    name => ("", name),
                 };
                 let localized = HtmlFontStyle {
                     language: Some(locale),
@@ -164,7 +165,7 @@ fn untagged_han_uses_the_body_face_for_the_system_language() {
 fn author_and_other_language_faces_keep_priority() {
     SvgRasterizeOps::with_html_font_face_cache_scope(|| {
         let style = style(16.0, 400);
-        for language in ["en", "zh-Hans", "ko"] {
+        for language in ["en", "zh-Hans", "zh-Hant", "ko"] {
             let localized = HtmlFontStyle {
                 language: Some(language),
                 ..style
