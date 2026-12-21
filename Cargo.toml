@@ -1,6 +1,6 @@
 [package]
 name = "katana-svg-engine"
-version = "0.4.39"
+version = "0.4.40"
 edition = "2024"
 rust-version = "1.96.0"
 license = "MIT OR Apache-2.0"
@@ -37,7 +37,7 @@ test-support = ["katana-render-support/test-support"]
 
 [dependencies]
 katana-render-support = "=0.1.0"
-base64 = "0.22"
+base64 = "0.23"
 bytemuck = "1.25"
 cssparser = "0.38"
 cssparser-color = "0.6.0"
@@ -45,15 +45,15 @@ data-url = "0.3"
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 fontdb = { version = "0.24", default-features = false, features = ["fs", "fontconfig", "memmap"] }
 gif = "0.14.2"
-harfrust = "0.16.0"
-image-webp = "0.2.4"
+harfrust = "0.16.2"
+image-webp = "0.2.5"
 imagesize = "0.15"
 icu_properties = "2.4.0"
-kurbo = "=0.13.1"
+kurbo = "=0.13.2"
 log = "0.4"
 moka = { version = "0.12.16", features = ["sync"] }
 read-fonts = { version = "=0.47.0", default-features = false }
-roxmltree = "0.21.2"
+roxmltree = "0.21.3"
 rgb = "0.8"
 rustybuzz = "0.20.1"
 serde = { version = "1", features = ["derive"] }
@@ -63,6 +63,7 @@ simplecss = "=0.2.2"
 siphasher = "1"
 skrifa = "^0.50"
 strict-num = "0.2.0"
+# 同梱usvgはShaperDataとGlyphBufferを使用する。HTMLのharfrustとは公開APIが異なる。
 svg_harfrust = { package = "harfrust", version = "=0.12.0" }
 svgtypes = "=0.16.2"
 tiny-skia = "0.12"
@@ -72,13 +73,14 @@ unicode-bidi = "0.3"
 unicode-script = "0.5"
 unicode-vo = "0.1"
 xmlwriter = "0.1"
-zune-jpeg = "0.5.15"
+# 0.5.17では同梱SVGのJPEG画像9件で色成分が変わるため、検証済みの復号結果を保持する。
+zune-jpeg = "=0.5.15"
 
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 nix = { version = "0.32.0", default-features = false, features = ["fs", "mount"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
-skia-safe = { version = "=0.158.0", default-features = false, features = ["binary-cache", "pdf"] }
+skia-safe = { version = "=0.159.0", default-features = false, features = ["binary-cache", "pdf"] }
 
 [target.'cfg(windows)'.dependencies]
 fontique = { version = "=0.14.0", default-features = false, features = ["system"] }
@@ -96,7 +98,7 @@ tempfile = "=3.27.0"
 write-fonts = { version = "0.56", default-features = false, features = ["read"] }
 
 [dev-dependencies]
-env_logger = { version = "=0.11.12", default-features = false }
+env_logger = { version = "=0.11.13", default-features = false }
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 imageproc = { version = "0.27.0", default-features = false }
 katana-render-support = { version = "=0.1.0", features = ["test-support"] }

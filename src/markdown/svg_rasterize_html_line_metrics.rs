@@ -100,7 +100,7 @@ fn html_line_metrics_uncached(
     metrics
 }
 
-fn observed_line_metrics_for_face(
+pub(super) fn observed_line_metrics_for_face(
     database: &Database,
     id: ID,
     size: f32,
