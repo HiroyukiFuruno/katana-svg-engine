@@ -3,6 +3,12 @@ use super::HtmlTextMeasurementToken;
 use super::{SvgRasterizeError, SvgRasterizeOps, text, text_shaping};
 use text_shaping::SvgTextFragmentLayout;
 
+// HTMLフレームを作らない描画ワーカーでも、フォールバック中の一時書体を計測ごとに解放する。
+fn with_svg_fonts<T>(measure: impl FnOnce() -> T) -> T {
+    use super::font::platform::{PlatformFontStrategy, font_platform};
+    font_platform().with_temporary_font_objects(measure)
+}
+
 impl SvgRasterizeOps {
     pub fn measure_svg_fragment_layout(
         fragments: &[String],
@@ -11,7 +17,9 @@ impl SvgRasterizeOps {
         weight: u16,
         italic: bool,
     ) -> Result<Option<SvgTextFragmentLayout>, SvgRasterizeError> {
-        text_shaping::shaped_svg_fragment_layout(fragments, family, size, weight, italic)
+        with_svg_fonts(|| {
+            text_shaping::shaped_svg_fragment_layout(fragments, family, size, weight, italic)
+        })
     }
     #[cfg(test)]
     pub fn prepare_html_text_measurement<'a>(
@@ -81,9 +89,10 @@ impl SvgRasterizeOps {
         weight: u16,
         italic: bool,
     ) -> Result<super::SvgTextRunMetrics, SvgRasterizeError> {
-        text_shaping::shaped_svg_text_metrics(text, family, size, weight, italic).ok_or_else(|| {
-            SvgRasterizeError::RasterizeFailed("SVG font metrics unavailable".into())
-        })
+        with_svg_fonts(|| text_shaping::shaped_svg_text_metrics(text, family, size, weight, italic))
+            .ok_or_else(|| {
+                SvgRasterizeError::RasterizeFailed("SVG font metrics unavailable".into())
+            })
     }
 
     pub fn measure_svg_font_x_height(
@@ -92,9 +101,10 @@ impl SvgRasterizeOps {
         weight: u16,
         italic: bool,
     ) -> Result<Option<f32>, SvgRasterizeError> {
-        text_shaping::shaped_svg_font_x_height(family, size, weight, italic).ok_or_else(|| {
-            SvgRasterizeError::RasterizeFailed("SVG font x-height unavailable".into())
-        })
+        with_svg_fonts(|| text_shaping::shaped_svg_font_x_height(family, size, weight, italic))
+            .ok_or_else(|| {
+                SvgRasterizeError::RasterizeFailed("SVG font x-height unavailable".into())
+            })
     }
 
     pub fn measure_html_text(
@@ -148,3 +158,7 @@ impl SvgRasterizeOps {
         text_shaping::HtmlTextMeasurementToken::for_request(text, font_family)
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "svg_rasterize_text_measurement_worker_tests.rs"]
+mod worker;
