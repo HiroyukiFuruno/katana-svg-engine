@@ -69,6 +69,10 @@ pub(super) use paint::{PaintCaptureScope, selected_projection, selected_route_pr
 pub(in crate::markdown::svg_rasterize) use paint::{exclude_selected_routes, record_tree_route};
 
 #[cfg(test)]
+#[path = "svg_rasterize_html_glyph_worker_tests.rs"]
+mod worker;
+
+#[cfg(test)]
 #[path = "svg_rasterize_html_glyph_tests.rs"]
 mod tests;
 

@@ -107,71 +107,15 @@ pub use types::{RasterizedSvg, SvgRasterizeError, SvgRasterizeOps};
 const MAX_RASTERIZED_SVG_EDGE: f32 = 8192.0;
 
 #[cfg(test)]
-mod font_source_fixture {
-    #[cfg(target_os = "macos")]
-    pub(super) fn mapped_source(
-        path: &std::path::Path,
-    ) -> Result<resvg::usvg::fontdb::Source, String> {
-        let info = fontique::SourceInfo::new(
-            fontique::SourceId::new(),
-            fontique::SourceKind::Path(std::sync::Arc::from(path)),
-        );
-        let data = fontique::SourceCache::default()
-            .get(&info)
-            .ok_or("library map failed")?
-            .into_raw_parts()
-            .0;
-        Ok(resvg::usvg::fontdb::Source::SharedFile(
-            path.to_path_buf(),
-            data,
-        ))
-    }
-}
+#[path = "svg_rasterize_font_source_fixture.rs"]
+mod font_source_fixture;
+
+#[path = "svg_rasterize_html_api.rs"]
+mod html_api;
 
 impl SvgRasterizeOps {
     pub fn preprocess_for_rasterizer(svg_text: &str) -> String {
         preprocess_for_rasterizer(svg_text)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn rasterize_html_svg(
-        svg_text: &str,
-        scale: f32,
-    ) -> Result<RasterizedSvg, SvgRasterizeError> {
-        Self::rasterize_html_svg_with_provenance(
-            svg_text,
-            scale,
-            &GeneratedClipProvenance::default(),
-        )
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn rasterize_html_svg_with_provenance(
-        svg_text: &str,
-        scale: f32,
-        provenance: &GeneratedClipProvenance,
-    ) -> Result<RasterizedSvg, SvgRasterizeError> {
-        Self::rasterize_html_svg_with_text_provenance(
-            svg_text,
-            scale,
-            provenance,
-            &GeneratedHtmlTextProvenance::default(),
-        )
-    }
-
-    pub fn rasterize_html_svg_with_text_provenance(
-        svg_text: &str,
-        scale: f32,
-        provenance: &GeneratedClipProvenance,
-        html_text: &GeneratedHtmlTextProvenance,
-    ) -> Result<RasterizedSvg, SvgRasterizeError> {
-        #[cfg(target_os = "macos")]
-        return font::rasterize_html_known_or_eager(svg_text, scale, provenance, html_text);
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = html_text;
-            html_resvg::rasterize(svg_text, scale, provenance)
-        }
     }
 
     fn rasterize_with_options(
