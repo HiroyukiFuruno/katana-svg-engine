@@ -34,6 +34,11 @@ impl PlatformFontStrategy for NativeFonts {
         }
     }
 
+    #[cfg(target_os = "macos")]
+    fn resolve_html_family(&self, family: Option<&str>, language: Option<&str>) -> Option<String> {
+        super::japanese::resolve(family, language)
+    }
+
     #[cfg(windows)]
     fn compatible_named_family(&self, requested: &str) -> Option<&'static str> {
         requested

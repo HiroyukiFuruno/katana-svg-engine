@@ -40,7 +40,11 @@ fn family_paths(family: &str) -> BTreeSet<PathBuf> {
     {
         return paths;
     }
-    let paths = registered_family_paths(family);
+    let paths = registered_family_paths(if family.eq_ignore_ascii_case("Osaka-Mono") {
+        "Osaka"
+    } else {
+        family
+    });
     if paths.is_empty()
         && family == super::interface_paths::FAMILY
         && let Some(interface_paths) = super::interface_paths::resolve()

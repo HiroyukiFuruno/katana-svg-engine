@@ -6,6 +6,9 @@ use std::{collections::BTreeSet, ops::ControlFlow, path::PathBuf};
 #[path = "svg_rasterize_html_font_platform_fontconfig.rs"]
 mod fontconfig;
 #[cfg(target_os = "macos")]
+#[path = "svg_rasterize_html_japanese_family.rs"]
+pub(in crate::markdown::svg_rasterize) mod japanese;
+#[cfg(target_os = "macos")]
 #[path = "svg_rasterize_text_native_html_paint_family.rs"]
 mod paint_family;
 use fontconfig::FontconfigFonts;
@@ -88,6 +91,11 @@ pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
 
     fn localized_sans_serif(&self, _: &str) -> Option<&'static str> {
         None
+    }
+
+    fn resolve_html_family(&self, family: Option<&str>, language: Option<&str>) -> Option<String> {
+        let localized = self.localized_sans_serif(language?)?;
+        localized_font_family(family?, localized)
     }
 
     fn html_layout_font_size(&self, size: f32) -> f32 {
