@@ -39,6 +39,7 @@ fn html_measurement_public_routes_use_the_real_svg_owner() {
         language: None,
     };
     let _ = SvgRasterizeOps::html_control_arial_family();
+    let _ = SvgRasterizeOps::resolve_html_font_family(Some("sans-serif"), Some("ja"));
     let _ = SvgRasterizeOps::localized_html_sans_serif("ja");
     let _ = SvgRasterizeOps::localized_html_font_family("sans-serif", "Noto Sans");
     assert_eq!(

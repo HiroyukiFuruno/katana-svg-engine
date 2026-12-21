@@ -77,6 +77,9 @@ pub(super) fn build_html_font_db(request: &HtmlFontRequest) -> usvg::fontdb::Dat
     #[cfg(target_os = "macos")]
     {
         normalize_macos_hiragino_weights(&mut database, request);
+        if request.families.iter().any(|name| name == "osaka-mono") {
+            system::platform::japanese::identify_monospace(&mut database);
+        }
         if interface_bold_cjk_request(request) {
             let _ = register_interface_bold(&mut database);
         }

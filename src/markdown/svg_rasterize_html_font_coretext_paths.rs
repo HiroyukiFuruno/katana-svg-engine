@@ -8,6 +8,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "svg_rasterize_html_font_local_face.rs"]
+mod local_face;
+
 const SYSTEM_POINT_SIZE: f64 = 12.0;
 const REGULAR_NAME: &str = ".SFNS-Regular";
 const ITALIC_NAME: &str = ".SFNS-RegularItalic";
@@ -21,6 +24,10 @@ pub(super) fn resolve_paths<'a>(
     let mut paths = BTreeSet::new();
     let mut unresolved = BTreeSet::new();
     for &family in families {
+        if family.eq_ignore_ascii_case("Osaka-Mono") {
+            paths.extend(local_face::path("Osaka-Mono"));
+            continue;
+        }
         let direct = family_paths(family);
         if direct.is_empty() {
             unresolved.insert(family);

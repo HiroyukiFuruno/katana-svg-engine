@@ -65,6 +65,15 @@ impl SvgRasterizeOps {
         font_platform().control_arial_family()
     }
 
+    /// family が None の場合はブラウザーの初期書体。戻り値が None なら元の指定を使う。
+    pub fn resolve_html_font_family(
+        family: Option<&str>,
+        language: Option<&str>,
+    ) -> Option<String> {
+        use super::font::platform::{PlatformFontStrategy, font_platform};
+        font_platform().resolve_html_family(family, language)
+    }
+
     pub fn localized_html_sans_serif(language: &str) -> Option<&'static str> {
         use super::font::platform::{PlatformFontStrategy, font_platform};
 
