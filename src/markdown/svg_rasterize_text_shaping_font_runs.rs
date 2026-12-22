@@ -2,6 +2,7 @@ use super::{
     FontShape, cached_shaped_run_with_trim, html_font_db_for_measured_text, matching_font_face,
     resolved_font_runs, usvg,
 };
+use crate::markdown::svg_rasterize::HtmlFontStyle;
 use crate::markdown::svg_rasterize::font::platform::{PlatformFontStrategy, font_platform};
 
 type ResolvedHtmlRuns = (
@@ -48,14 +49,12 @@ pub(in crate::markdown::svg_rasterize) fn html_text_font_runs(
 
 pub(in crate::markdown::svg_rasterize) fn html_text_paint_runs(
     text: &str,
-    font_family: &str,
-    font_weight: u16,
-    italic: bool,
+    style: HtmlFontStyle<'_>,
 ) -> Option<Vec<crate::markdown::svg_rasterize::HtmlPaintFontRun>> {
-    let (database, runs) = resolve_html_runs(text, font_family, font_weight, italic)?;
+    let (database, runs) = resolve_html_runs(text, style.family, style.weight, style.italic)?;
     runs.into_iter()
         .map(|(id, run)| {
-            let family = font_platform().paint_family(database.face(id)?)?;
+            let family = font_platform().paint_run_family(database.face(id)?, style, text)?;
             Some(crate::markdown::svg_rasterize::HtmlPaintFontRun::plain(
                 family, run,
             ))
