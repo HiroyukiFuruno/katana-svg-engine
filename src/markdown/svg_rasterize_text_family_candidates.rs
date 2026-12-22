@@ -41,3 +41,7 @@ fn is_system_family(name: &str) -> bool {
         "system-ui" | "-apple-system" | "blinkmacsystemfont"
     )
 }
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "svg_rasterize_text_control_family_tests.rs"]
+mod control_tests;
