@@ -11,10 +11,27 @@ permissions:
   contents: read
 
 jobs:
+  verify-mac:
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      reuse: ${{ steps.local.outcome == 'success' && steps.local.outputs.reuse == 'true' }}
+    steps:
+      - id: local
+        continue-on-error: true
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/macos-proof@35d0d6fd1311e185157ff3eb62c07a6fa3f44516
+        with:
+          token: ${{ github.token }}
+
   svg:
     name: SVG engine tests (${{ matrix.platform }})
     if: github.event_name == 'push' || github.event.pull_request.draft == false
-    runs-on: ${{ matrix.os }}
+    needs: verify-mac
+    runs-on: ${{ matrix.platform == 'macOS arm64' && needs.verify-mac.outputs.reuse == 'true' && 'ubuntu-latest' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,25 +43,36 @@ jobs:
           - os: macos-latest
             platform: macOS arm64
     steps:
+      - name: Confirm local Apple Silicon verification
+        if: matrix.platform == 'macOS arm64' && needs.verify-mac.outputs.reuse == 'true'
+        run: echo 'Validated local Apple Silicon checks for this tree.'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: &run-tests matrix.platform != 'macOS arm64' || needs.verify-mac.outputs.reuse != 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: *run-tests
         with:
           python-version: '3.x'
           check-latest: true
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: *run-tests
         with:
           toolchain: '1.100.1'
           components: rustfmt, clippy
       - name: Install Linux fonts and font libraries
-        if: runner.os == 'Linux'
+        if: matrix.platform == 'Linux x64' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes fonts-ipafont-gothic fonts-noto-cjk libfontconfig-dev libfreetype-dev
-      - run: cargo fmt --all -- --check
-      - run: python scripts/svg_format.py
-      - run: python -m unittest discover -s scripts -p test_svg_format.py
-      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - run: cargo test --locked --workspace --all-features
+      - if: *run-tests
+        run: cargo fmt --all -- --check
+      - if: *run-tests
+        run: python scripts/svg_format.py
+      - if: *run-tests
+        run: python -m unittest discover -s scripts -p test_svg_format.py
+      - if: *run-tests
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+      - if: *run-tests
+        run: cargo test --locked --workspace --all-features
 
   marker-diagnostics:
     name: SVG marker diagnostic contracts (Linux x64)
