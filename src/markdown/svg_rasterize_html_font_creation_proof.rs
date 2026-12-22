@@ -28,6 +28,7 @@ pub(super) struct CreationProof {
     prefix: Vec<FaceInfo>,
     immutable_shared: BTreeMap<PathBuf, usize>,
     failed: bool,
+    pub(super) complete_pron: bool,
     original_database: OnceLock<Weak<Database>>,
 }
 
@@ -168,6 +169,7 @@ impl CreationProof {
             prefix,
             immutable_shared: self.immutable_shared.clone(),
             failed: self.failed,
+            complete_pron: self.complete_pron,
             original_database: OnceLock::new(),
         };
         let transient = Arc::new(transient);

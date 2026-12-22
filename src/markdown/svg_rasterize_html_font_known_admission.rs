@@ -50,7 +50,7 @@ pub(super) fn admit_face<'a>(
     admit_first_family(database, first, weight, italic)?;
     let selected = known_matching(database, family, weight, italic)?;
     if known_matching(database, first, weight, italic)? != selected
-        || !exact_prefix_face(database, proof, selected, weight, italic)
+        || !matches_prefix_face(database, proof, first, selected, weight, italic)
     {
         return None;
     }
@@ -94,16 +94,19 @@ fn finish_admission(
     (known_memo_usable() && proof.current(database)).then_some(selected)
 }
 
-fn exact_prefix_face(
+fn matches_prefix_face(
     database: &Database,
     proof: &CreationProof,
+    first: &str,
     selected: ID,
     weight: u16,
     italic: bool,
 ) -> bool {
     database.face(selected).is_some_and(|face| {
         proof.contains(selected)
-            && face.weight == fontdb::Weight(weight)
+            && (face.weight == fontdb::Weight(weight)
+                || (proof.complete_pron
+                    && super::sources::pron::matches_weight(first, face, weight)))
             && face.stretch == fontdb::Stretch::Normal
             && face.style
                 == if italic {
@@ -125,3 +128,7 @@ mod generic_sans_tests;
 #[cfg(all(test, target_os = "macos"))]
 #[path = "svg_rasterize_html_font_generic_sans_family_profile_tests.rs"]
 mod generic_sans_family_profile_tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "svg_rasterize_html_font_pron_tests.rs"]
+mod pron_tests;

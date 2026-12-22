@@ -1,8 +1,13 @@
+#[cfg(target_os = "macos")]
+pub(super) const PRON_PATHS: [&str; 2] = [HIRAGINO_W3, HIRAGINO_W6];
+const HIRAGINO_W3: &str = "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc";
+const HIRAGINO_W6: &str = "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc";
+
 pub(super) const CJK_FONT_PATHS: &[&str] = &[
-    "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+    HIRAGINO_W3,
     "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc",
     "/System/Library/Fonts/ヒラギノ角ゴシック W5.ttc",
-    "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc",
+    HIRAGINO_W6,
     "/System/Library/Fonts/Hiragino Sans GB.ttc",
     "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",

@@ -29,6 +29,16 @@ fn html_text_paint_runs_use_the_owner_font_measurement_route() -> Result<(), Str
 }
 
 #[test]
+fn initial_family_retains_platform_default_outside_japanese() {
+    for language in ["en", "zh-Hans", "ko", "de"] {
+        assert_eq!(
+            SvgRasterizeOps::initial_html_font_family(Some(language)),
+            SvgRasterizeOps::resolve_html_font_family(None, Some(language)),
+        );
+    }
+}
+
+#[test]
 fn html_measurement_public_routes_use_the_real_svg_owner() {
     let style = HtmlFontStyle {
         family: "Noto Sans",

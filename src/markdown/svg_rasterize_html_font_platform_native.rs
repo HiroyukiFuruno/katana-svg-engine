@@ -35,6 +35,11 @@ impl PlatformFontStrategy for NativeFonts {
     }
 
     #[cfg(target_os = "macos")]
+    fn initial_html_family(&self, language: Option<&str>) -> Option<String> {
+        super::japanese::resolve(None, language).map(|_| super::japanese::INITIAL_GOTHIC.to_owned())
+    }
+
+    #[cfg(target_os = "macos")]
     fn resolve_html_family(&self, family: Option<&str>, language: Option<&str>) -> Option<String> {
         super::japanese::resolve(family, language)
     }
