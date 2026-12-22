@@ -1,7 +1,4 @@
-#[cfg(target_os = "macos")]
-pub(super) const PRON_PATHS: [&str; 2] = [HIRAGINO_W3, HIRAGINO_W6];
-const HIRAGINO_W3: &str = "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc";
-const HIRAGINO_W6: &str = "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc";
+use crate::markdown::svg_rasterize::hiragino_pron::{HIRAGINO_W3, HIRAGINO_W6};
 
 pub(super) const CJK_FONT_PATHS: &[&str] = &[
     HIRAGINO_W3,

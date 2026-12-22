@@ -30,6 +30,8 @@ mod font;
 #[cfg(test)]
 #[path = "svg_rasterize_font_file_fixture.rs"]
 pub(super) mod font_file_fixture;
+#[path = "svg_rasterize_hiragino_pron.rs"]
+mod hiragino_pron;
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_glyph.rs"]
 mod html_glyph;
