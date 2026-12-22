@@ -33,6 +33,9 @@ pub(super) use source_identity::load_font_paths_once;
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_font_known_builder.rs"]
 mod known_builder;
+#[cfg(target_os = "macos")]
+#[path = "svg_rasterize_html_font_pron.rs"]
+pub(super) mod pron;
 #[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
 pub(super) use known_builder::build as build_known_html_font_db;
 #[cfg(all(target_os = "macos", test))]
@@ -57,6 +60,12 @@ use hiragino::normalize_macos_hiragino_weights;
 
 /* WHY: macOSのブラウザ別名を実System Fontへ解決し、SVGと計測のfamily選択を揃える。 */
 pub(super) fn build_html_font_db(request: &HtmlFontRequest) -> usvg::fontdb::Database {
+    #[cfg(target_os = "macos")]
+    if let Some(expanded) = pron::expanded(request) {
+        let mut database = build_html_font_db(&expanded);
+        pron::register_discovered(&mut database);
+        return database;
+    }
     let mut database = usvg::fontdb::Database::new();
     let mut loaded_paths = BTreeSet::new();
     /* WHY: bundled Latin は一度だけ共有し、system font は必要な file source だけを登録する。 */

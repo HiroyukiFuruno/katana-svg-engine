@@ -55,6 +55,10 @@ fn load_requested_sources(
     remaining_bytes: &mut usize,
 ) {
     load_requested_families(database, proof, request, shared_sources, remaining_bytes);
+    if let Some(paths) = sources::pron::standard_pair(request) {
+        load_paths(database, proof, paths, shared_sources, remaining_bytes);
+        proof.complete_pron = sources::pron::register_pair(database);
+    }
     if sources::interface_bold_cjk_request(request) {
         load_paths(
             database,

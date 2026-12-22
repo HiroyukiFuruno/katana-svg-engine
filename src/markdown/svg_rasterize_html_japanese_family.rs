@@ -3,6 +3,7 @@ use objc2_core_foundation::{CFArray, CFLocale, CFRetained, CFString};
 use resvg::usvg::fontdb::Database;
 use std::sync::LazyLock;
 
+pub(in crate::markdown::svg_rasterize) const INITIAL_GOTHIC: &str = "__krr_initial_ja_gothic";
 const GOTHIC: &str = "Hiragino Kaku Gothic ProN, sans-serif";
 const MINCHO: &str = "Hiragino Mincho ProN, serif";
 const FIXED: &str = "Osaka-Mono, monospace";

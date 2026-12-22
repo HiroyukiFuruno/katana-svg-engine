@@ -65,6 +65,12 @@ impl SvgRasterizeOps {
         font_platform().control_arial_family()
     }
 
+    /// 明示指定のない本文に使う描画用の書体名。CSSの計算値には使用しない。
+    pub fn initial_html_font_family(language: Option<&str>) -> Option<String> {
+        use super::font::platform::{PlatformFontStrategy, font_platform};
+        font_platform().initial_html_family(language)
+    }
+
     /// family が None の場合はブラウザーの初期書体。戻り値が None なら元の指定を使う。
     pub fn resolve_html_font_family(
         family: Option<&str>,

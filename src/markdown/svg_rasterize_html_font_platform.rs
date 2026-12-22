@@ -93,6 +93,10 @@ pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
         None
     }
 
+    fn initial_html_family(&self, language: Option<&str>) -> Option<String> {
+        self.resolve_html_family(None, language)
+    }
+
     fn resolve_html_family(&self, family: Option<&str>, language: Option<&str>) -> Option<String> {
         let localized = self.localized_sans_serif(language?)?;
         localized_font_family(family?, localized)
