@@ -65,6 +65,18 @@ impl PlatformFontStrategy for NativeFonts {
         paint_family::paint_family(face)
     }
 
+    #[cfg(target_os = "macos")]
+    fn paint_run_family(
+        &self,
+        face: &FaceInfo,
+        style: super::HtmlFontStyle<'_>,
+        text: &str,
+    ) -> Option<String> {
+        super::super::super::sources::pron::paint_alias(face, style, text)
+            .map(str::to_owned)
+            .or_else(|| self.paint_family(face))
+    }
+
     fn installed_paths(&self, families: &BTreeSet<&str>) -> BTreeSet<PathBuf> {
         let paths =
             self.with_temporary_font_objects(|| super::super::native_system_font_paths(families));

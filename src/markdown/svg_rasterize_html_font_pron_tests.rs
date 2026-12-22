@@ -8,6 +8,9 @@ use std::sync::Arc;
 const FAMILY: &str = "Hiragino Kaku Gothic ProN, sans-serif";
 const SAMPLE: &str = "microtask>ready>timer";
 
+#[path = "svg_rasterize_html_font_pron_paint_tests.rs"]
+mod paint;
+
 fn origin(db: &Database, id: ID) -> Result<(std::path::PathBuf, u32, &str), String> {
     let face = db.face(id).ok_or("missing selected face")?;
     let path = match &face.source {

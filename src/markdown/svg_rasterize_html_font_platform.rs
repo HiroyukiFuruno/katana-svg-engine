@@ -1,3 +1,4 @@
+use crate::markdown::svg_rasterize::HtmlFontStyle;
 use resvg::usvg::fontdb::{Database, FaceInfo, Family, ID};
 #[cfg(not(target_os = "macos"))]
 use resvg::usvg::fontdb::{Query, Style, Weight};
@@ -33,6 +34,15 @@ pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
 
     fn paint_family(&self, face: &FaceInfo) -> Option<String> {
         Some(face.families.first()?.0.clone())
+    }
+
+    fn paint_run_family(
+        &self,
+        face: &FaceInfo,
+        _style: HtmlFontStyle<'_>,
+        _text: &str,
+    ) -> Option<String> {
+        self.paint_family(face)
     }
 
     fn installed_paths(&self, families: &BTreeSet<&str>) -> BTreeSet<PathBuf>;

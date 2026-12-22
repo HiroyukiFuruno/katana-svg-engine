@@ -1,6 +1,7 @@
 use super::HtmlFontRequest;
 use super::paths::PRON_PATHS;
 use super::system::platform::japanese::INITIAL_GOTHIC;
+use crate::markdown::svg_rasterize::HtmlFontStyle;
 use resvg::usvg::fontdb::{Database, FaceInfo, Family, Language, Source};
 use std::path::Path;
 
@@ -49,6 +50,23 @@ pub(in super::super) fn matches_weight(first: &str, face: &FaceInfo, weight: u16
             (weight, face.weight.0, face.post_script_name.as_str()),
             (400, 300, REGULAR) | (700, 600, BOLD)
         )
+}
+
+pub(in super::super) fn paint_alias(
+    face: &FaceInfo,
+    style: HtmlFontStyle<'_>,
+    text: &str,
+) -> Option<&'static str> {
+    // 行高計算には実名を残し、同じ標準書体で描ける本文だけ再探索を省く。
+    if style.italic || !text.is_ascii() || !matches_weight(style.family, face, style.weight) {
+        return None;
+    }
+    let registered = face.families.iter().any(|(name, _)| name == INITIAL_GOTHIC);
+    let standard = [REGULAR, BOLD]
+        .iter()
+        .zip(PRON_PATHS)
+        .any(|(name, path)| standard_source(face, name, path));
+    (registered && standard).then_some(INITIAL_GOTHIC)
 }
 
 // 非ASCIIや混在時には元の書体指定に復元し、書体の探索順と代替を保持する。
