@@ -1,16 +1,20 @@
 use super::fallback::html_font_runs;
 use super::family_scope_cache::{self, MAX_CONTEXT_CHARS as MAX_SELECTED_FONT_MEMO_ENTRIES};
-use super::font::{
-    append_font_run, cached_font_has_char_with_generation, with_reusable_stamp_batch,
-};
+use super::font::{append_font_run, with_reusable_stamp_batch};
 use resvg::usvg::fontdb::{Database, ID};
 use std::{collections::HashMap, sync::Arc};
 
 #[path = "svg_rasterize_text_family_candidates.rs"]
 pub(super) mod candidates;
 #[cfg(test)]
-use super::font::matching_font_face;
+use super::font::{cached_font_has_char_with_generation, matching_font_face};
+#[path = "svg_rasterize_text_family_selection.rs"]
+mod selection;
 use candidates::family_candidates;
+#[cfg(all(test, target_os = "macos"))]
+use selection::ordered_font_face;
+#[cfg(test)]
+use selection::select_font_face;
 
 pub(super) fn resolved_font_runs(
     database: &Arc<Database>,
@@ -68,19 +72,15 @@ fn resolve_partial_font_runs(
 ) -> Option<Vec<(ID, String)>> {
     let (weight, italic) = style;
     let candidates = family_candidates(database, family, weight, italic);
-    let mut selected_font_memo = HashMap::new();
-    for (fallback, run) in html_font_runs(database, base, missing, weight, italic) {
-        for character in run.chars() {
-            let selected = select_font_face(
-                database,
-                &candidates,
-                character,
-                fallback,
-                &mut selected_font_memo,
-            );
+    selection::visit(
+        database,
+        &candidates,
+        missing,
+        || html_font_runs(database, base, missing, weight, italic),
+        |character, selected| {
             selections.insert(character, selected);
-        }
-    }
+        },
+    );
     if !super::font::memo_usable() {
         return None;
     }
@@ -106,55 +106,21 @@ fn resolve_uncached_font_runs(
 ) -> Vec<(ID, String)> {
     let candidates = family_candidates(database, family, weight, italic);
     let mut result = Vec::new();
-    let mut selected_font_memo = HashMap::new();
     let mut selections = HashMap::new();
-    for (fallback, run) in html_font_runs(database, base, text, weight, italic) {
-        for character in run.chars() {
-            let selected = select_font_face(
-                database,
-                &candidates,
-                character,
-                fallback,
-                &mut selected_font_memo,
-            );
+    selection::visit(
+        database,
+        &candidates,
+        text,
+        || html_font_runs(database, base, text, weight, italic),
+        |character, selected| {
             if selections.len() < MAX_SELECTED_FONT_MEMO_ENTRIES {
                 selections.entry(character).or_insert(selected);
             }
             append_font_run(&mut result, selected, character);
-        }
-    }
+        },
+    );
     family_scope_cache::store(database, base, family, weight, italic, selections);
     result
-}
-
-fn select_font_face(
-    database: &Arc<Database>,
-    candidates: &[ID],
-    character: char,
-    fallback: ID,
-    memo: &mut HashMap<char, ID>,
-) -> ID {
-    if !super::font::memo_usable() {
-        return ordered_font_face(database, candidates, character).unwrap_or(fallback);
-    }
-    let selected = memo
-        .get(&character)
-        .copied()
-        .or_else(|| ordered_font_face(database, candidates, character));
-    if super::font::memo_usable()
-        && memo.len() < MAX_SELECTED_FONT_MEMO_ENTRIES
-        && let Some(selected) = selected
-    {
-        memo.insert(character, selected);
-    }
-    selected.unwrap_or(fallback)
-}
-
-fn ordered_font_face(database: &Arc<Database>, candidates: &[ID], character: char) -> Option<ID> {
-    candidates
-        .iter()
-        .copied()
-        .find(|id| cached_font_has_char_with_generation(database, *id, character).0 == Some(true))
 }
 
 fn cached_font_runs(
@@ -173,74 +139,5 @@ fn cached_font_runs(
 mod tests;
 
 #[cfg(test)]
-mod boundary_tests {
-    use super::{
-        family_scope_cache, resolve_partial_font_runs, select_font_face, try_scoped_font_runs,
-    };
-    use resvg::usvg::fontdb::{Database, ID};
-    use std::{collections::HashMap, sync::Arc};
-
-    const WEIGHT: u16 = 400;
-    const FAMILY: &str = "Noto Sans";
-
-    fn real_font_database() -> Result<(Arc<Database>, ID), String> {
-        let mut database = Database::new();
-        database.load_font_data(include_bytes!("../../assets/fonts/NotoSans-Regular.ttf").to_vec());
-        let base = database
-            .faces()
-            .next()
-            .ok_or("bundled font did not load")?
-            .id;
-        Ok((Arc::new(database), base))
-    }
-
-    #[test]
-    fn complete_scoped_selection_reconstructs_actual_text() -> Result<(), String> {
-        let (database, base) = real_font_database()?;
-        super::super::font::with_validated_stamp_batch(|| {
-            let _scope = family_scope_cache::Scope::enter();
-            family_scope_cache::store(
-                &database,
-                base,
-                FAMILY,
-                WEIGHT,
-                false,
-                [('A', base), ('V', base)],
-            );
-            assert_eq!(
-                try_scoped_font_runs(&database, base, FAMILY, "AVA", (WEIGHT, false)),
-                Some(vec![(base, "AVA".to_owned())])
-            );
-        });
-        Ok(())
-    }
-
-    #[test]
-    fn disabled_memo_selects_real_face_without_retaining_a_character() -> Result<(), String> {
-        let (database, base) = real_font_database()?;
-        assert!(!super::super::font::memo_usable());
-        let mut memo = HashMap::new();
-        assert_eq!(
-            select_font_face(&database, &[base], 'A', ID::dummy(), &mut memo),
-            base
-        );
-        assert!(memo.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn partial_selection_without_stamp_scope_is_not_committed() -> Result<(), String> {
-        let (database, base) = real_font_database()?;
-        assert!(!super::super::font::memo_usable());
-        let _scope = family_scope_cache::Scope::enter();
-        let known = HashMap::from([('A', base)]);
-        assert!(
-            resolve_partial_font_runs(&database, base, FAMILY, "AB", (WEIGHT, false), known, "B")
-                .is_none()
-        );
-        assert!(
-            family_scope_cache::lookup_runs(&database, base, FAMILY, WEIGHT, false, "AB").is_none()
-        );
-        Ok(())
-    }
-}
+#[path = "svg_rasterize_text_family_cache_boundary_tests.rs"]
+mod boundary_tests;
