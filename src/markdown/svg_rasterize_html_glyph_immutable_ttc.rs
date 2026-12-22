@@ -1,4 +1,5 @@
 use super::{CachedTypeface, HtmlGlyphRasterizer};
+use crate::markdown::svg_rasterize::hiragino_pron;
 use crate::markdown::svg_rasterize::text_shaping::{immutable_font_mappings, stamp_path_uncached};
 use resvg::usvg::fontdb::{ID, Source};
 use std::path::Path;
@@ -36,10 +37,16 @@ impl HtmlGlyphRasterizer<'_> {
 
 fn eligible_collection(path: &Path, index: u32, name: &str) -> bool {
     (path == Path::new(SYSTEM_TIMES_FILE) && index == 0 && name == "Times-Roman")
+        // 既知の標準書体も実体照合を経て開き、描画時にTTCを複製しない。
+        || (index != 0 && hiragino_pron::matches_file(path, name))
         || (path.starts_with(SYSTEM_FONT_ROOT)
             && index != 0
             && name.starts_with(".HiraKakuInterface-"))
 }
+
+#[cfg(test)]
+#[path = "svg_rasterize_html_glyph_hiragino_pron_tests.rs"]
+mod hiragino_tests;
 
 #[cfg(test)]
 #[path = "svg_rasterize_html_glyph_immutable_ttc_tests.rs"]

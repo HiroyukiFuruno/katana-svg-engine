@@ -1,13 +1,11 @@
 use super::HtmlFontRequest;
-use super::paths::PRON_PATHS;
 use super::system::platform::japanese::INITIAL_GOTHIC;
 use crate::markdown::svg_rasterize::HtmlFontStyle;
+use crate::markdown::svg_rasterize::hiragino_pron::{BOLD, PRON_PATHS, REGULAR};
 use resvg::usvg::fontdb::{Database, FaceInfo, Family, Language, Source};
 use std::path::Path;
 
 const FAMILY: &str = "hiragino kaku gothic pron";
-const REGULAR: &str = "HiraKakuProN-W3";
-const BOLD: &str = "HiraKakuProN-W6";
 
 pub(super) fn standard_pair(request: &HtmlFontRequest) -> Option<&'static [&'static str]> {
     if request.needs_cjk || request.needs_emoji || request.needs_unicode_fallback {
