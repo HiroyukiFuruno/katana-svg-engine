@@ -36,13 +36,9 @@ pub(super) fn register_pair(database: &mut Database) -> bool {
         };
         pair.push(face.clone());
     }
-    for mut face in pair {
+    for face in pair {
         database.remove_face(face.id);
-        face.families.insert(
-            0,
-            (INITIAL_GOTHIC.to_owned(), Language::English_UnitedStates),
-        );
-        database.push_face_info(face);
+        register_alias(database, face);
     }
     true
 }
@@ -76,11 +72,16 @@ pub(super) fn register_discovered(database: &mut Database) {
         // 初期書体が未インストールなら、元の指定の第2候補（sans-serif）を選ぶ。
         discovered = members(database, database.family_name(&Family::SansSerif));
     }
-    for mut face in discovered {
-        // 登録済み書体の順序と実名を残し、通常経路で選んだ面の別名だけを追加する。
-        face.families = vec![(INITIAL_GOTHIC.to_owned(), Language::English_UnitedStates)];
-        database.push_face_info(face);
+    for face in discovered {
+        register_alias(database, face);
     }
+}
+
+fn register_alias(database: &mut Database, mut face: FaceInfo) {
+    // 行高とベースラインの補正は先頭の実名を使うため、検索用の別名は末尾に置く。
+    face.families
+        .push((INITIAL_GOTHIC.to_owned(), Language::English_UnitedStates));
+    database.push_face_info(face);
 }
 
 fn members(database: &Database, family: &str) -> Vec<FaceInfo> {
@@ -98,7 +99,26 @@ fn members(database: &Database, family: &str) -> Vec<FaceInfo> {
 #[cfg(test)]
 mod tests {
     use super::{HtmlFontRequest, INITIAL_GOTHIC, register_discovered, register_pair};
-    use crate::markdown::svg_rasterize::text_shaping::known_matching;
+    use crate::markdown::svg_rasterize::font::platform::{PlatformFontStrategy, font_platform};
+    use crate::markdown::svg_rasterize::text_shaping::{
+        known_matching, macos_svg_dom_layout_ascent,
+    };
+    use resvg::usvg::fontdb::{Database, ID};
+
+    fn fallback_metrics(db: &Database, id: ID) -> Option<(f32, f32, f32)> {
+        let face = db.face(id)?;
+        let family = &face.families.first()?.0;
+        db.with_face_data(id, |bytes, index| {
+            let font = rustybuzz::ttf_parser::Face::parse(bytes, index).ok()?;
+            let scale = 20.0 / f32::from(font.units_per_em());
+            let ascent = (f32::from(font.ascender()) * scale).round();
+            let descent = (-f32::from(font.descender()) * scale).round();
+            let above = font_platform().web_font_ascent(family, ascent, descent);
+            let baseline = above + ((28.0 - above - descent) / 2.0).floor();
+            let svg = macos_svg_dom_layout_ascent(Some(face), ascent, descent);
+            Some((above + descent, baseline, svg))
+        })?
+    }
 
     #[test]
     fn missing_system_pair_keeps_the_original_sans_fallback() -> Result<(), String> {
@@ -115,6 +135,12 @@ mod tests {
             (&a.post_script_name, a.index),
             (&b.post_script_name, b.index)
         );
+        assert_eq!(a.families.first().map(|f| f.0.as_str()), Some("Helvetica"));
+        assert_eq!(
+            fallback_metrics(&db, original).ok_or("original metrics")?,
+            fallback_metrics(&db, selected).ok_or("alias metrics")?,
+        );
+        assert!(b.families.starts_with(&a.families));
         Ok(())
     }
 }
