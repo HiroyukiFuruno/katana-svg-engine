@@ -1,7 +1,7 @@
 use super::{
     family_scope_cache, resolve_partial_font_runs, select_font_face, try_scoped_font_runs,
 };
-use resvg::usvg::fontdb::{Database, ID};
+use resvg::usvg::fontdb::{Database, ID, Source};
 use std::{collections::HashMap, sync::Arc};
 
 const WEIGHT: u16 = 400;
@@ -87,6 +87,45 @@ fn covered_characters_do_not_start_system_fallback() -> Result<(), String> {
         assert_eq!(result, [('A', base), ('é', base), ('A', base)]);
         assert!(!searched);
     });
+    Ok(())
+}
+
+#[test]
+fn missing_first_candidate_invalidates_covered_selection() -> Result<(), String> {
+    let (mut database, base) = real_font_database()?;
+    let directory = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let path = directory.path().join("removed.ttf");
+    std::fs::write(
+        &path,
+        include_bytes!("../../assets/fonts/NotoSans-Regular.ttf"),
+    )
+    .map_err(|error| error.to_string())?;
+    let file_faces = Arc::get_mut(&mut database)
+        .ok_or("expected an unshared font database")?
+        .load_font_source(Source::File(path.clone()));
+    let removed = *file_faces.first().ok_or("test file font did not load")?;
+    std::fs::remove_file(path).map_err(|error| error.to_string())?;
+
+    let mut attempts = Vec::new();
+    super::super::font::with_validated_stamp_batch(|| {
+        let started_cached = super::super::font::memo_usable();
+        let mut result = Vec::new();
+        let mut searched = false;
+        super::selection::visit(
+            &database,
+            &[removed, base],
+            "é",
+            || {
+                searched = true;
+                vec![(ID::dummy(), "é".to_owned())]
+            },
+            |ch, id| result.push((ch, id)),
+        );
+        assert_eq!(result, [('é', base)]);
+        assert!(!super::super::font::memo_usable());
+        attempts.push((started_cached, searched));
+    });
+    assert_eq!(attempts, [(true, true), (false, true)]);
     Ok(())
 }
 
