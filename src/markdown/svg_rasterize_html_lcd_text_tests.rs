@@ -18,7 +18,7 @@ fn regular_face_synthesizes_bold_for_body_and_heading() -> Result<(), String> {
             .and_then(|mut spans| spans.next())
             .ok_or("missing span")?;
         let paint = renderer
-            .prepare_span(span, text.flattened().transform())
+            .prepare_span(span, text, text.flattened().transform())
             .ok_or("missing paint")?;
         let run = paint.runs.first().ok_or("missing glyph run")?;
         assert_eq!(
@@ -151,6 +151,10 @@ fn html_lcd_text_loads_the_selected_font_file() -> Result<(), String> {
 }
 
 pub(super) fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
+    text_tree_with_body(attributes, "AV")
+}
+
+pub(super) fn text_tree_with_body(attributes: &str, body: &str) -> Result<usvg::Tree, String> {
     let mut database = fontdb::Database::new();
     database.load_font_data(FONT_BYTES.to_vec());
     let options = usvg::Options {
@@ -160,7 +164,7 @@ pub(super) fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32">
         <defs><linearGradient id="shade"><stop stop-color="black"/><stop offset="1" stop-color="white"/></linearGradient></defs>
-        <text font-family="Noto Sans" x="5" y="20" font-size="16" {attributes}>AV</text></svg>"##
+        <text font-family="Noto Sans" x="5" y="20" font-size="16" {attributes}>{body}</text></svg>"##
     );
     usvg::Tree::from_str(&svg, &options).map_err(|error| error.to_string())
 }

@@ -2,6 +2,10 @@ use resvg::usvg::{self, layout::Span};
 use skia_safe::{Canvas, Paint, Rect};
 use tiny_skia::Transform;
 
+#[cfg(test)]
+#[path = "svg_rasterize_html_lcd_baseline_tests.rs"]
+mod baseline_tests;
+
 pub(super) fn span_paint(span: &Span) -> Option<Paint> {
     if !span.visible
         || span.stroke.is_some()
@@ -31,7 +35,12 @@ pub(super) struct Underline {
 }
 
 impl Underline {
-    pub(super) fn prepare(path: &usvg::Path, span: &Span, map: Transform) -> Option<Self> {
+    pub(super) fn prepare(
+        path: &usvg::Path,
+        span: &Span,
+        text: &usvg::Text,
+        map: Transform,
+    ) -> Option<Self> {
         // 折れ線や複数区間を外接矩形で塗らない。対応外なら文字列ごと通常の描画へ戻す。
         let [a, b, c, d] = path.data().points() else {
             return None;
@@ -40,7 +49,7 @@ impl Underline {
             return None;
         }
         let bounds = path.data().bounds();
-        let baseline = span.positioned_glyphs.first()?.transform().ty;
+        let baseline = underline_baseline(text)?;
         // HTML の自動下線はフォントの post テーブルではなく、文字サイズと基準線で決まる。
         let thickness = (span.font_size.get() / 10.0).max(1.0);
         let gap = (thickness / 2.0).ceil();
@@ -60,6 +69,25 @@ impl Underline {
     pub(super) fn draw(self, canvas: &Canvas) {
         canvas.draw_rect(self.rect, &self.paint);
     }
+}
+
+// 先頭字形の座標は結合記号の配置を含む。下線には組版前の行の基準線だけを使う。
+fn underline_baseline(text: &usvg::Text) -> Option<f32> {
+    let [chunk] = text.chunks() else {
+        return None;
+    };
+    let simple = text.writing_mode() == usvg::WritingMode::LeftToRight
+        && matches!(chunk.text_flow(), usvg::TextFlow::Linear)
+        && text.dy().iter().all(|&dy| dy == 0.0)
+        && chunk.spans().iter().all(|span| {
+            span.baseline_shift().is_empty()
+                && span.dominant_baseline() == usvg::DominantBaseline::Auto
+                && matches!(
+                    span.alignment_baseline(),
+                    usvg::AlignmentBaseline::Auto | usvg::AlignmentBaseline::Baseline
+                )
+        });
+    chunk.y().filter(|y| simple && y.is_finite())
 }
 
 #[cfg(test)]
@@ -89,7 +117,7 @@ mod tests {
             let Some(usvg::Node::Path(path)) = paths.root().children().first() else {
                 return Err("missing decoration".into());
             };
-            assert!(Underline::prepare(path, span, Transform::identity()).is_none());
+            assert!(Underline::prepare(path, span, text, Transform::identity()).is_none());
         }
         Ok(())
     }

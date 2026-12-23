@@ -51,6 +51,7 @@ impl<'a> LinuxLcdText<'a> {
     fn prepare_span(
         &self,
         (span, weight): font::WeightedSpan<'_>,
+        text: &usvg::Text,
         map: Transform,
     ) -> Option<PaintSpan> {
         let paint = span_paint(span)?;
@@ -81,7 +82,7 @@ impl<'a> LinuxLcdText<'a> {
                 .prepare(&mut run.font, &mut run.glyphs)?;
         }
         let underline = match &span.underline {
-            Some(path) => Some(paint::Underline::prepare(path, span, map)?),
+            Some(path) => Some(paint::Underline::prepare(path, span, text, map)?),
             None => None,
         };
         Some(PaintSpan {
@@ -109,7 +110,7 @@ impl TextRasterizer for LinuxLcdText<'_> {
         /* WHY: 描画開始後にresvgへ戻ると部分的に描いた字が二重になる。 */
         let Some(spans) = font::spans(text).and_then(|spans| {
             spans
-                .map(|span| self.prepare_span(span, map))
+                .map(|span| self.prepare_span(span, text, map))
                 .collect::<Option<Vec<_>>>()
         }) else {
             return Ok(false);
