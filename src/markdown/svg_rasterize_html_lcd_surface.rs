@@ -119,14 +119,15 @@ fn lcd_canvas_uses_chromium_linux_text_blending() -> Result<(), String> {
 
 #[cfg(test)]
 #[test]
-fn lcd_rejects_invalid_background_before_painting() -> Result<(), String> {
+fn lcd_paints_only_after_a_valid_background_copy() -> Result<(), String> {
     let mut image = tiny_skia::Pixmap::new(4, 4).ok_or("missing canvas")?;
     image.fill(tiny_skia::Color::WHITE);
     let original = image.data().to_vec();
-    for (y, width, error) in [
-        (0, 0, "LCD surface allocation"),
-        (5, 2, "LCD pixels"),
-        (3, 2, "LCD background copy failed"),
+    for (y, width, expected) in [
+        (0, 0, Err("LCD surface allocation")),
+        (5, 2, Err("LCD pixels")),
+        (3, 2, Err("LCD background copy failed")),
+        (0, 2, Ok(())),
     ] {
         let bounds = OpaqueBounds {
             x: 0,
@@ -135,10 +136,18 @@ fn lcd_rejects_invalid_background_before_painting() -> Result<(), String> {
             height: 2,
         };
         let mut painted = false;
-        let result = paint_opaque_text(&mut image.as_mut(), bounds, |_| painted = true);
-        assert_eq!(result, Err(error.to_owned()));
-        assert!(!painted);
-        assert_eq!(image.data(), original.as_slice());
+        let result = paint_opaque_text(&mut image.as_mut(), bounds, |canvas| {
+            painted = true;
+            canvas.clear(skia_safe::Color::BLACK);
+        });
+        assert_eq!(result, expected.map_err(str::to_owned));
+        assert_eq!(painted, expected.is_ok());
+        if painted {
+            assert_eq!(image.pixels()[0].red(), 0);
+            assert_eq!(image.pixels()[2].red(), 255);
+        } else {
+            assert_eq!(image.data(), original.as_slice());
+        }
     }
     Ok(())
 }
