@@ -42,7 +42,11 @@ impl<'a> LinuxLcdText<'a> {
             .clone()
     }
 
-    fn prepare_span(&self, span: &usvg::layout::Span, map: Transform) -> Option<PaintSpan> {
+    fn prepare_span(
+        &self,
+        (span, weight): font::WeightedSpan<'_>,
+        map: Transform,
+    ) -> Option<PaintSpan> {
         let paint = span_paint(span)?;
         let mut runs: Vec<GlyphRun> = Vec::new();
         for glyph in &span.positioned_glyphs {
@@ -56,7 +60,7 @@ impl<'a> LinuxLcdText<'a> {
                     || run.font.size() != size
                     || run.font.scale_x() != scale_x
             }) {
-                let font = font::for_span(face, size, scale_x, span);
+                let font = font::for_span(face, size, scale_x, weight);
                 runs.push(GlyphRun::new(glyph.font, font));
             }
             let run = runs.last_mut()?;
@@ -85,12 +89,11 @@ impl TextRasterizer for LinuxLcdText<'_> {
             return Ok(false);
         };
         /* WHY: 描画開始後にresvgへ戻ると部分的に描いた字が二重になる。 */
-        let Some(spans) = text
-            .layouted()
-            .iter()
-            .map(|span| self.prepare_span(span, map))
-            .collect::<Option<Vec<_>>>()
-        else {
+        let Some(spans) = font::spans(text).and_then(|spans| {
+            spans
+                .map(|span| self.prepare_span(span, map))
+                .collect::<Option<Vec<_>>>()
+        }) else {
             return Ok(false);
         };
         surface::paint_opaque_text(pixmap, bounds, |canvas| {

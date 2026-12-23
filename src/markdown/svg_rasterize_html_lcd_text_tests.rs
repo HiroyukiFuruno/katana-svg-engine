@@ -6,15 +6,17 @@ use tiny_skia::{Color, Pixmap, Transform};
 
 #[test]
 fn regular_face_synthesizes_bold_for_body_and_heading() -> Result<(), String> {
-    let draw = |weight, scale: u32| -> Result<_, String> {
-        let tree = text_tree(&format!(r#"font-weight="{weight}""#))?;
+    let draw = |weight, scale: u32, extra: &str| -> Result<_, String> {
+        let tree = text_tree(&format!(r#"font-weight="{weight}" {extra}"#))?;
         let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
             return Err("missing test text".into());
         };
         let mut canvas = Pixmap::new(64 * scale, 32 * scale).ok_or("missing test canvas")?;
         canvas.fill(Color::WHITE);
         let renderer = LinuxLcdText::new(tree.fontdb());
-        let span = text.layouted().first().ok_or("missing span")?;
+        let span = super::font::spans(text)
+            .and_then(|mut spans| spans.next())
+            .ok_or("missing span")?;
         let paint = renderer
             .prepare_span(span, text.flattened().transform())
             .ok_or("missing paint")?;
@@ -23,7 +25,7 @@ fn regular_face_synthesizes_bold_for_body_and_heading() -> Result<(), String> {
             run.font.is_embolden(),
             weight == 700,
             "{:?}",
-            span.variations
+            span.0.variations
         );
         let transform = Transform::from_scale(scale as f32, scale as f32);
         assert!(renderer.render(text, transform, &mut canvas.as_mut())?);
@@ -34,8 +36,16 @@ fn regular_face_synthesizes_bold_for_body_and_heading() -> Result<(), String> {
             .sum();
         Ok(ink)
     };
-    let body = (draw(700, 1)?, draw(400, 1)?);
-    let heading = (draw(700, 2)?, draw(400, 2)?);
+    let body = (draw(700, 1, "")?, draw(400, 1, "")?);
+    let heading = (draw(700, 2, "")?, draw(400, 2, "")?);
+    assert_eq!(
+        draw(400, 1, r#"font-variation-settings="'wght' 700""#)?,
+        body.1
+    );
+    assert_eq!(
+        draw(700, 1, r#"font-variation-settings="'wght' 400""#)?,
+        body.0
+    );
     // Linuxの実描画はFreeTypeを使う。Macのテスト用CoreTextでは小さい文字の
     // ストロークとアンチエイリアスが変わり、総濃度の増加は保証されない。
     assert_ne!(body.0, body.1);
