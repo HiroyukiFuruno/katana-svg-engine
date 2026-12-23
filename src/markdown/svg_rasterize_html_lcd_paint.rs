@@ -92,16 +92,12 @@ fn underline_baseline(text: &usvg::Text) -> Option<f32> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{LinuxLcdText, TextRasterizer, tests::text_tree};
+    use super::super::{
+        LinuxLcdText, TextRasterizer,
+        tests::{text_node, text_tree},
+    };
     use super::*;
     use tiny_skia::{Color, Pixmap};
-
-    fn text_node(tree: &usvg::Tree) -> Option<&usvg::Text> {
-        tree.root().children().iter().find_map(|node| match node {
-            usvg::Node::Text(text) => Some(text.as_ref()),
-            _ => None,
-        })
-    }
 
     #[test]
     fn non_rectangular_or_stroked_decorations_keep_the_original_path_renderer() {

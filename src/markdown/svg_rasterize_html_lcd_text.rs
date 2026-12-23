@@ -5,6 +5,8 @@ use skia_safe::{Font, GlyphId, Paint as SkiaPaint, Point};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use tiny_skia::{PixmapMut, Transform};
 
+#[path = "svg_rasterize_html_lcd_advance.rs"]
+mod advance;
 #[path = "svg_rasterize_html_lcd_face.rs"]
 mod face;
 #[path = "svg_rasterize_html_lcd_font.rs"]
@@ -77,9 +79,13 @@ impl<'a> LinuxLcdText<'a> {
                 transform.ty * map.sy + map.ty,
             ));
         }
+        let mut advances = advance::Advances::for_text(text, span.font_size.get(), map.sx);
         for run in &mut runs {
-            self.face(run.face_id)?
-                .prepare(&mut run.font, &mut run.glyphs)?;
+            let face = self.face(run.face_id)?;
+            if let Some(adjustment) = &mut advances {
+                adjustment.apply(face.source()?, &run.glyphs, &mut run.points)?;
+            }
+            face.prepare(&mut run.font, &mut run.glyphs)?;
         }
         let underline = match &span.underline {
             Some(path) => Some(paint::Underline::prepare(path, span, text, map)?),

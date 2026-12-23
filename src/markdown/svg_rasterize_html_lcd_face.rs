@@ -58,11 +58,13 @@ impl Face {
         })
     }
 
+    pub(super) fn source(&self) -> Option<FontRef<'_>> {
+        FontRef::from_index(&self.data, self.index).ok()
+    }
+
     pub(super) fn prepare(&self, font: &mut Font, glyphs: &mut [GlyphId]) -> Option<()> {
         let size = font.size();
-        let outlines = FontRef::from_index(&self.data, self.index)
-            .ok()?
-            .outline_glyphs();
+        let outlines = self.source()?.outline_glyphs();
         let mut sizes = self.sizes.borrow_mut();
         let scaled = match sizes.entry(size.to_bits()) {
             Entry::Occupied(entry) => entry.into_mut(),

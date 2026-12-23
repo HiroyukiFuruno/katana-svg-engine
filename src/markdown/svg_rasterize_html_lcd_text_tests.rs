@@ -150,6 +150,13 @@ fn html_lcd_text_loads_the_selected_font_file() -> Result<(), String> {
     Ok(())
 }
 
+pub(super) fn text_node(tree: &usvg::Tree) -> Option<&usvg::Text> {
+    tree.root().children().iter().find_map(|node| match node {
+        usvg::Node::Text(text) => Some(text.as_ref()),
+        _ => None,
+    })
+}
+
 pub(super) fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
     text_tree_with_body(attributes, "AV")
 }
