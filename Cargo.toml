@@ -1,6 +1,6 @@
 [package]
 name = "katana-svg-engine"
-version = "0.4.48"
+version = "0.4.49"
 edition = "2024"
 rust-version = "1.96.0"
 license = "MIT OR Apache-2.0"
@@ -73,7 +73,7 @@ unicode-bidi = "0.3"
 unicode-script = "0.5"
 unicode-vo = "0.1"
 xmlwriter = "0.1"
-zune-jpeg = "0.5.17"
+zune-jpeg = "0.5.19"
 
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 nix = { version = "0.32.0", default-features = false, features = ["fs", "mount"] }

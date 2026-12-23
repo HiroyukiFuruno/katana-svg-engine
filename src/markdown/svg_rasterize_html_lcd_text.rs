@@ -1,9 +1,11 @@
 use super::composite::TextRasterizer;
 use resvg::usvg::{self, Paint, fontdb};
-use skia_safe::{Data, Font, FontHinting, GlyphId, Paint as SkiaPaint, Point, Typeface};
+use skia_safe::{Data, Font, GlyphId, Paint as SkiaPaint, Point, Typeface};
 use std::{cell::RefCell, collections::HashMap};
 use tiny_skia::{PixmapMut, Transform};
 
+#[path = "svg_rasterize_html_lcd_font.rs"]
+mod font;
 #[path = "svg_rasterize_html_lcd_surface.rs"]
 mod surface;
 
@@ -40,7 +42,11 @@ impl<'a> LinuxLcdText<'a> {
             .clone()
     }
 
-    fn prepare_span(&self, span: &usvg::layout::Span, map: Transform) -> Option<PaintSpan> {
+    fn prepare_span(
+        &self,
+        (span, weight): font::WeightedSpan<'_>,
+        map: Transform,
+    ) -> Option<PaintSpan> {
         let paint = span_paint(span)?;
         let mut runs: Vec<GlyphRun> = Vec::new();
         for glyph in &span.positioned_glyphs {
@@ -54,7 +60,8 @@ impl<'a> LinuxLcdText<'a> {
                     || run.font.size() != size
                     || run.font.scale_x() != scale_x
             }) {
-                runs.push(GlyphRun::new(glyph.font, face, size, scale_x));
+                let font = font::for_span(face, size, scale_x, weight);
+                runs.push(GlyphRun::new(glyph.font, font));
             }
             let run = runs.last_mut()?;
             run.glyphs.push(id);
@@ -82,12 +89,11 @@ impl TextRasterizer for LinuxLcdText<'_> {
             return Ok(false);
         };
         /* WHY: 描画開始後にresvgへ戻ると部分的に描いた字が二重になる。 */
-        let Some(spans) = text
-            .layouted()
-            .iter()
-            .map(|span| self.prepare_span(span, map))
-            .collect::<Option<Vec<_>>>()
-        else {
+        let Some(spans) = font::spans(text).and_then(|spans| {
+            spans
+                .map(|span| self.prepare_span(span, map))
+                .collect::<Option<Vec<_>>>()
+        }) else {
             return Ok(false);
         };
         surface::paint_opaque_text(pixmap, bounds, |canvas| {
@@ -114,14 +120,7 @@ impl PaintSpan {
 }
 
 impl GlyphRun {
-    fn new(face_id: fontdb::ID, face: Typeface, size: f32, scale_x: f32) -> Self {
-        let mut font = Font::new(face, size);
-        font.set_scale_x(scale_x)
-            .set_subpixel(true)
-            .set_linear_metrics(true)
-            .set_baseline_snap(true)
-            .set_hinting(FontHinting::Normal)
-            .set_edging(skia_safe::font::Edging::SubpixelAntiAlias);
+    fn new(face_id: fontdb::ID, font: Font) -> Self {
         Self {
             face_id,
             font,

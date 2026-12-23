@@ -5,6 +5,57 @@ use std::sync::Arc;
 use tiny_skia::{Color, Pixmap, Transform};
 
 #[test]
+fn regular_face_synthesizes_bold_for_body_and_heading() -> Result<(), String> {
+    let draw = |weight, scale: u32, extra: &str| -> Result<_, String> {
+        let tree = text_tree(&format!(r#"font-weight="{weight}" {extra}"#))?;
+        let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
+            return Err("missing test text".into());
+        };
+        let mut canvas = Pixmap::new(64 * scale, 32 * scale).ok_or("missing test canvas")?;
+        canvas.fill(Color::WHITE);
+        let renderer = LinuxLcdText::new(tree.fontdb());
+        let span = super::font::spans(text)
+            .and_then(|mut spans| spans.next())
+            .ok_or("missing span")?;
+        let paint = renderer
+            .prepare_span(span, text.flattened().transform())
+            .ok_or("missing paint")?;
+        let run = paint.runs.first().ok_or("missing glyph run")?;
+        assert_eq!(
+            run.font.is_embolden(),
+            weight == 700,
+            "{:?}",
+            span.0.variations
+        );
+        let transform = Transform::from_scale(scale as f32, scale as f32);
+        assert!(renderer.render(text, transform, &mut canvas.as_mut())?);
+        let ink: u32 = canvas
+            .pixels()
+            .iter()
+            .map(|px| u32::from(255 - px.red()))
+            .sum();
+        Ok(ink)
+    };
+    let body = (draw(700, 1, "")?, draw(400, 1, "")?);
+    let heading = (draw(700, 2, "")?, draw(400, 2, "")?);
+    assert_eq!(
+        draw(400, 1, r#"font-variation-settings="'wght' 700""#)?,
+        body.1
+    );
+    assert_eq!(
+        draw(700, 1, r#"font-variation-settings="'wght' 400""#)?,
+        body.0
+    );
+    // Linuxの実描画はFreeTypeを使う。Macのテスト用CoreTextでは小さい文字の
+    // ストロークとアンチエイリアスが変わり、総濃度の増加は保証されない。
+    assert_ne!(body.0, body.1);
+    #[cfg(target_os = "linux")]
+    assert!(body.0 > body.1, "16px={body:?}");
+    assert!(heading.0 > heading.1, "32px={heading:?}");
+    Ok(())
+}
+
+#[test]
 fn html_lcd_text_requires_opaque_pixels() -> Result<(), String> {
     let tree = text_tree("")?;
     let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
