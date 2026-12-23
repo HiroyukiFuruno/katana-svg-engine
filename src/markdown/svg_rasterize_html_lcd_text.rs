@@ -1,17 +1,24 @@
 use super::composite::TextRasterizer;
-use resvg::usvg::{self, Paint, fontdb};
-use skia_safe::{Data, Font, GlyphId, Paint as SkiaPaint, Point, Typeface};
-use std::{cell::RefCell, collections::HashMap};
+use paint::span_paint;
+use resvg::usvg::{self, fontdb};
+use skia_safe::{Font, GlyphId, Paint as SkiaPaint, Point};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use tiny_skia::{PixmapMut, Transform};
 
+#[path = "svg_rasterize_html_lcd_advance.rs"]
+mod advance;
+#[path = "svg_rasterize_html_lcd_face.rs"]
+mod face;
 #[path = "svg_rasterize_html_lcd_font.rs"]
 mod font;
+#[path = "svg_rasterize_html_lcd_paint.rs"]
+mod paint;
 #[path = "svg_rasterize_html_lcd_surface.rs"]
 mod surface;
 
 pub(super) struct LinuxLcdText<'a> {
     database: &'a fontdb::Database,
-    faces: RefCell<HashMap<fontdb::ID, Option<Typeface>>>,
+    faces: RefCell<HashMap<fontdb::ID, Option<Rc<face::Face>>>>,
 }
 
 struct GlyphRun {
@@ -23,6 +30,7 @@ struct GlyphRun {
 
 struct PaintSpan {
     paint: SkiaPaint,
+    underline: Option<paint::Underline>,
     runs: Vec<GlyphRun>,
 }
 
@@ -34,17 +42,18 @@ impl<'a> LinuxLcdText<'a> {
         }
     }
 
-    fn face(&self, id: fontdb::ID) -> Option<Typeface> {
+    fn face(&self, id: fontdb::ID) -> Option<Rc<face::Face>> {
         self.faces
             .borrow_mut()
             .entry(id)
-            .or_insert_with(|| load_face(self.database.face(id)?))
+            .or_insert_with(|| face::Face::load(self.database.face(id)?).map(Rc::new))
             .clone()
     }
 
     fn prepare_span(
         &self,
         (span, weight): font::WeightedSpan<'_>,
+        text: &usvg::Text,
         map: Transform,
     ) -> Option<PaintSpan> {
         let paint = span_paint(span)?;
@@ -53,14 +62,14 @@ impl<'a> LinuxLcdText<'a> {
             let transform = glyph.transform();
             let scale_x = glyph_horizontal_scale(transform)?;
             let face = self.face(glyph.font)?;
-            let size = face.units_per_em()? as f32 * transform.sy * map.sy;
+            let size = face.native.units_per_em()? as f32 * transform.sy * map.sy;
             let id = GlyphId::try_from(glyph.id.0).ok()?;
             if runs.last().is_none_or(|run| {
                 run.face_id != glyph.font
                     || run.font.size() != size
                     || run.font.scale_x() != scale_x
             }) {
-                let font = font::for_span(face, size, scale_x, weight);
+                let font = font::for_span(face.native.clone(), size, scale_x, weight);
                 runs.push(GlyphRun::new(glyph.font, font));
             }
             let run = runs.last_mut()?;
@@ -70,7 +79,23 @@ impl<'a> LinuxLcdText<'a> {
                 transform.ty * map.sy + map.ty,
             ));
         }
-        Some(PaintSpan { paint, runs })
+        let mut advances = advance::Advances::for_text(text, span.font_size.get(), map.sx);
+        for run in &mut runs {
+            let face = self.face(run.face_id)?;
+            if let Some(adjustment) = &mut advances {
+                adjustment.apply(face.source()?, &run.glyphs, &mut run.points)?;
+            }
+            face.prepare(&mut run.font, &mut run.glyphs)?;
+        }
+        let underline = match &span.underline {
+            Some(path) => Some(paint::Underline::prepare(path, span, text, map)?),
+            None => None,
+        };
+        Some(PaintSpan {
+            paint,
+            underline,
+            runs,
+        })
     }
 }
 
@@ -91,7 +116,7 @@ impl TextRasterizer for LinuxLcdText<'_> {
         /* WHY: 描画開始後にresvgへ戻ると部分的に描いた字が二重になる。 */
         let Some(spans) = font::spans(text).and_then(|spans| {
             spans
-                .map(|span| self.prepare_span(span, map))
+                .map(|span| self.prepare_span(span, text, map))
                 .collect::<Option<Vec<_>>>()
         }) else {
             return Ok(false);
@@ -107,6 +132,9 @@ impl TextRasterizer for LinuxLcdText<'_> {
 
 impl PaintSpan {
     fn draw(self, canvas: &skia_safe::Canvas) {
+        if let Some(line) = self.underline {
+            line.draw(canvas);
+        }
         for run in self.runs {
             canvas.draw_glyphs_at(
                 &run.glyphs,
@@ -128,42 +156,6 @@ impl GlyphRun {
             points: Vec::new(),
         }
     }
-}
-
-fn load_face(face: &fontdb::FaceInfo) -> Option<Typeface> {
-    let data = match &face.source {
-        fontdb::Source::Binary(bytes) | fontdb::Source::SharedFile(_, bytes) => {
-            Data::new_copy(bytes.as_ref().as_ref())
-        }
-        fontdb::Source::File(path) => Data::from_filename(path)?,
-    };
-    let font = skia_safe::FontMgr::default().new_from_data(data, face.index)?;
-    let tables = font.read_table_tags()?;
-    [*b"COLR", *b"CBDT", *b"sbix", *b"SVG ", *b"fvar"]
-        .into_iter()
-        .all(|tag| !tables.contains(&u32::from_be_bytes(tag)))
-        .then_some(font)
-}
-
-fn span_paint(span: &usvg::layout::Span) -> Option<SkiaPaint> {
-    if !span.visible
-        || span.stroke.is_some()
-        || span.underline.is_some()
-        || span.overline.is_some()
-        || span.line_through.is_some()
-    {
-        return None;
-    }
-    let fill = span.fill.as_ref()?;
-    let Paint::Color(color) = fill.paint() else {
-        return None;
-    };
-    if fill.opacity().get() != 1.0 {
-        return None;
-    }
-    let mut paint = SkiaPaint::default();
-    paint.set_argb(u8::MAX, color.red, color.green, color.blue);
-    Some(paint)
 }
 
 fn axis_aligned(transform: Transform) -> bool {
