@@ -96,49 +96,64 @@ mod tests {
     use super::*;
     use tiny_skia::{Color, Pixmap};
 
-    #[test]
-    fn non_rectangular_or_stroked_decorations_keep_the_original_path_renderer() -> Result<(), String>
-    {
-        let tree = text_tree("")?;
-        let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
-            return Err("missing label".into());
-        };
-        let span = text.layouted().first().ok_or("missing span")?;
-        for attrs in [
-            "d='M1 2 H6 V4 Z'",
-            "d='M1 2 L6 3 V4 H1 Z'",
-            "d='M1 2 H6 V4 H1 Z' stroke='red'",
-        ] {
-            let svg = format!(
-                "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><path {attrs}/></svg>"
-            );
-            let paths = usvg::Tree::from_str(&svg, &usvg::Options::default())
-                .map_err(|error| error.to_string())?;
-            let Some(usvg::Node::Path(path)) = paths.root().children().first() else {
-                return Err("missing decoration".into());
-            };
-            assert!(Underline::prepare(path, span, text, Transform::identity()).is_none());
-        }
-        Ok(())
+    fn text_node(tree: &usvg::Tree) -> Option<&usvg::Text> {
+        tree.root().children().iter().find_map(|node| match node {
+            usvg::Node::Text(text) => Some(text.as_ref()),
+            _ => None,
+        })
     }
 
     #[test]
-    fn underlined_links_use_the_same_glyphs_and_a_transformed_baseline() -> Result<(), String> {
+    fn non_rectangular_or_stroked_decorations_keep_the_original_path_renderer() {
+        let options = usvg::Options {
+            fontdb: text_tree("").expect("label SVG").fontdb().clone(),
+            ..Default::default()
+        };
+        for (attrs, supported) in [
+            ("d='M1 2 H6 V4 Z'", false),
+            ("d='M1 2 L6 3 V4 H1 Z'", false),
+            ("d='M1 2 H6 V4 H1 Z' stroke='red'", false),
+            ("d='M1 2 H6 V4 H1 Z' fill-opacity='.4'", false),
+            ("d='M1 2 H6 V4 H1 Z' fill='red'", true),
+        ] {
+            let svg = format!(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='32'>
+                 <path {attrs}/><text font-family='Noto Sans' x='5' y='20' font-size='16'>AV</text>
+                 </svg>"
+            );
+            let paths = usvg::Tree::from_str(&svg, &options).expect("decorated label");
+            let text = text_node(&paths).expect("label");
+            let span = text.layouted().first().expect("label span");
+            let mut results = Vec::new();
+            for node in paths.root().children() {
+                if let usvg::Node::Path(path) = node {
+                    results.push(
+                        Underline::prepare(path, span, text, Transform::identity()).is_some(),
+                    );
+                }
+            }
+            assert_eq!(results, [supported], "{attrs}");
+        }
+    }
+
+    #[test]
+    fn underlined_links_use_the_same_glyphs_and_a_transformed_baseline() {
         for scale in [1, 2] {
-            let draw = |attributes| -> Result<Pixmap, String> {
-                let tree = text_tree(attributes)?;
-                let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
-                    return Err("missing link text".into());
-                };
-                let mut canvas = Pixmap::new(64 * scale, 32 * scale).ok_or("canvas")?;
+            let draw = |attributes| {
+                let tree = text_tree(attributes).expect("link SVG");
+                let text = text_node(&tree).expect("link label");
+                let mut canvas = Pixmap::new(64 * scale, 32 * scale).expect("canvas");
                 canvas.fill(Color::WHITE);
                 let transform = Transform::from_scale(scale as f32, scale as f32);
                 let render = LinuxLcdText::new(tree.fontdb());
-                assert!(render.render(text, transform, &mut canvas.as_mut())?);
-                Ok(canvas)
+                assert_eq!(
+                    render.render(text, transform, &mut canvas.as_mut()),
+                    Ok(true)
+                );
+                canvas
             };
-            let plain = draw("")?;
-            let link = draw(r#"text-decoration="underline""#)?;
+            let plain = draw("");
+            let link = draw(r#"text-decoration="underline""#);
             let y = 21 * scale;
             assert_eq!(
                 plain.pixels()[..(y * plain.width()) as usize],
@@ -150,6 +165,5 @@ mod tests {
             );
             assert_ne!(plain.pixel(10 * scale, y), link.pixel(10 * scale, y));
         }
-        Ok(())
     }
 }
