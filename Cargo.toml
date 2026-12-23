@@ -14,6 +14,10 @@ exclude = ["tests/svg-engine-fixtures/upstream/resvg/tests/tests/**/*.png"]
 members = ["crates/katana-diagram-bridge"]
 resolver = "2"
 
+[workspace.dependencies]
+# Bridge の通常依存とテスト依存で同じ公開版を参照する。
+katana-svg-engine = { path = ".", version = "0.4.50" }
+
 # WHY: 要件書の検証で繰り返し通る字形処理だけを最適化し、デバッグビルドでも初回表示の期限を維持する。
 [profile.dev.package.harfrust]
 opt-level = 2
