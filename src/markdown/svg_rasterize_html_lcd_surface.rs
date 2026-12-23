@@ -4,6 +4,9 @@ use tiny_skia::{PixmapMut, Transform};
 
 const GLYPH_EDGE_PADDING: f32 = 2.0;
 const RGBA_CHANNELS: usize = 4;
+// Chromium の skia/BUILD.gn は Linux の文字マスクに Skia 単体と異なる値を指定する。
+const LINUX_TEXT_CONTRAST: f32 = 0.2;
+const LINUX_TEXT_GAMMA: f32 = 1.2;
 
 pub(super) struct OpaqueBounds {
     x: usize,
@@ -21,7 +24,12 @@ pub(super) fn paint_opaque_text(
     let input = ImageInfo::new(dimensions, ColorType::RGBA8888, AlphaType::Opaque, None);
     /* WHY: SkiaのCPU描画はネイティブN32以外のバッファでは文字のLCDマスクを使わない。 */
     let native = ImageInfo::new_n32(dimensions, AlphaType::Opaque, None);
-    let props = SurfaceProps::new(SurfacePropsFlags::empty(), PixelGeometry::RGBH);
+    let props = SurfaceProps::new_with_text_properties(
+        SurfacePropsFlags::empty(),
+        PixelGeometry::RGBH,
+        LINUX_TEXT_CONTRAST,
+        LINUX_TEXT_GAMMA,
+    );
     let mut surface =
         skia_safe::surfaces::raster(&native, None, Some(&props)).ok_or("LCD surface allocation")?;
     let pitch = pixmap.width() as usize * RGBA_CHANNELS;
@@ -85,4 +93,25 @@ fn text_bounds(text: &usvg::Text, map: Transform, pixmap: &PixmapMut<'_>) -> Opt
         width: x1 - x0,
         height: y1 - y0,
     })
+}
+
+#[cfg(test)]
+#[test]
+fn lcd_canvas_uses_chromium_linux_text_blending() -> Result<(), String> {
+    let mut image = tiny_skia::Pixmap::new(4, 4).ok_or("missing canvas")?;
+    image.fill(tiny_skia::Color::WHITE);
+    let bounds = OpaqueBounds {
+        x: 1,
+        y: 1,
+        width: 2,
+        height: 2,
+    };
+    paint_opaque_text(&mut image.as_mut(), bounds, |canvas| {
+        let props = canvas.top_props();
+        assert_eq!(props.pixel_geometry(), PixelGeometry::RGBH);
+        assert!((props.text_contrast() - 0.2).abs() < f32::EPSILON);
+        assert!((props.text_gamma() - 1.2).abs() < f32::EPSILON);
+    })?;
+    assert!(image.pixels().iter().all(|pixel| pixel.red() == 255));
+    Ok(())
 }
