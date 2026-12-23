@@ -46,8 +46,7 @@ fn regular_face_synthesizes_bold_for_body_and_heading() -> Result<(), String> {
         draw(700, 1, r#"font-variation-settings="'wght' 400""#)?,
         body.0
     );
-    // Linuxの実描画はFreeTypeを使う。Macのテスト用CoreTextでは小さい文字の
-    // ストロークとアンチエイリアスが変わり、総濃度の増加は保証されない。
+    // 合成の有無に加え、Linuxでは本文と見出しの濃度を実画素で確認する。
     assert_ne!(body.0, body.1);
     #[cfg(target_os = "linux")]
     assert!(body.0 > body.1, "16px={body:?}");
@@ -122,6 +121,8 @@ fn html_lcd_text_leaves_unsupported_or_offscreen_text_to_resvg() -> Result<(), S
         (r#"fill="url(#shade)""#, Transform::identity()),
         (r#"fill-opacity="0.5""#, Transform::identity()),
         (r#"stroke="black""#, Transform::identity()),
+        (r#"text-decoration="overline""#, Transform::identity()),
+        (r#"text-decoration="line-through""#, Transform::identity()),
     ] {
         let tree = text_tree(attributes)?;
         let Some(usvg::Node::Text(text)) = tree.root().children().first() else {
@@ -149,7 +150,7 @@ fn html_lcd_text_loads_the_selected_font_file() -> Result<(), String> {
     Ok(())
 }
 
-fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
+pub(super) fn text_tree(attributes: &str) -> Result<usvg::Tree, String> {
     let mut database = fontdb::Database::new();
     database.load_font_data(FONT_BYTES.to_vec());
     let options = usvg::Options {
