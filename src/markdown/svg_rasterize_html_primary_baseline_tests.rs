@@ -3,28 +3,34 @@ use super::{
     measure_primary_baseline_for_face, primary_baseline,
 };
 use crate::markdown::svg_rasterize::font_file_fixture::{self, FONT_BYTES};
-use std::{collections::BTreeSet, ops::ControlFlow, path::PathBuf};
+use resvg::usvg::fontdb::{Database, ID};
+use std::ops::ControlFlow;
 
 #[cfg(target_os = "macos")]
 #[path = "svg_rasterize_html_registered_baseline_tests.rs"]
 mod registered;
 
-struct SelectedFace(Option<f32>);
-
-impl super::PlatformFontStrategy for SelectedFace {
-    fn installed_paths(&self, _: &BTreeSet<&str>) -> BTreeSet<PathBuf> {
-        BTreeSet::new()
-    }
-
-    fn registered_baseline(
-        &self,
-        family: &str,
-        size: f32,
-        height: f32,
-    ) -> ControlFlow<Option<f32>> {
-        assert_eq!((family, size, height), ("sans-serif", 12.0, 18.0));
-        ControlFlow::Break(self.0)
-    }
+#[test]
+fn missing_face_or_family_returns_no_baseline() -> Result<(), String> {
+    let mut database = Database::new();
+    assert_eq!(
+        measure_primary_baseline_for_face(&database, ID::dummy(), 12.0, 18.0),
+        None
+    );
+    database.load_font_data(FONT_BYTES.to_vec());
+    let mut face = database
+        .faces()
+        .next()
+        .cloned()
+        .ok_or("font fixture missing")?;
+    face.id = ID::dummy();
+    face.families.clear();
+    let id = database.push_face_info(face);
+    assert_eq!(
+        measure_primary_baseline_for_face(&database, id, 12.0, 18.0),
+        None
+    );
+    Ok(())
 }
 
 #[test]
@@ -33,13 +39,13 @@ fn registered_selection_and_rejection_take_precedence_over_cached_names() -> Res
     let ordinary = || primary_baseline("sans-serif", 12.0, 400, false, 18.0);
     let cached = ordinary().ok_or("missing primary baseline")?;
     for selection in [Some(cached + 1.0), None] {
-        let selected = super::primary_baseline_with_platform(
+        let selected = super::resolve_primary_baseline(
             "sans-serif",
             12.0,
             400,
             false,
             18.0,
-            &SelectedFace(selection),
+            ControlFlow::Break(selection),
         );
         assert_eq!(selected, selection);
         assert_eq!(ordinary(), Some(cached));

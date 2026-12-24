@@ -28,19 +28,20 @@ pub(super) fn primary_baseline(
     italic: bool,
     line_height: f32,
 ) -> Option<f32> {
-    primary_baseline_with_platform(family, size, weight, italic, line_height, &font_platform())
+    let selection = font_platform().registered_baseline(family, size, line_height);
+    resolve_primary_baseline(family, size, weight, italic, line_height, selection)
 }
 
-fn primary_baseline_with_platform(
+fn resolve_primary_baseline(
     family: &str,
     size: f32,
     weight: u16,
     italic: bool,
     line_height: f32,
-    platform: &impl PlatformFontStrategy,
+    selection: ControlFlow<Option<f32>>,
 ) -> Option<f32> {
     // 描画フレームをまたぐと同じ別名が違う書体を指すため、通常名のキャッシュには入れない。
-    if let ControlFlow::Break(value) = platform.registered_baseline(family, size, line_height) {
+    if let ControlFlow::Break(value) = selection {
         return value;
     }
     let key = BaselineKey {
