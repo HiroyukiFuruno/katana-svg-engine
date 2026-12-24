@@ -1,4 +1,4 @@
-use super::super::{html_font_runs, ordered_font_face, resolved_font_runs};
+use super::super::{html_font_runs, resolved_font_runs, selection::ordered_font_face};
 use super::{matching_font_face, specified_family_faces};
 use crate::markdown::svg_rasterize::font::current_process_rss_kib;
 use crate::markdown::svg_rasterize::text_shaping::html_font_db_for_measured_text;

@@ -11,8 +11,6 @@ use super::font::{cached_font_has_char_with_generation, matching_font_face};
 #[path = "svg_rasterize_text_family_selection.rs"]
 mod selection;
 use candidates::family_candidates;
-#[cfg(all(test, target_os = "macos"))]
-use selection::ordered_font_face;
 #[cfg(test)]
 use selection::select_font_face;
 
