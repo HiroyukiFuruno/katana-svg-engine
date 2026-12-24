@@ -17,6 +17,10 @@ pub(super) use outlines::{OutlineInstance, glyph_outline, same_variations};
 const ALIAS_PREFIX: &str = "__krr_native_html_face_";
 const MAX_FACES: usize = 16;
 
+#[path = "svg_rasterize_native_html_face_baseline.rs"]
+mod metrics;
+pub(super) use metrics::baseline;
+
 #[path = "svg_rasterize_native_html_face_portable.rs"]
 mod portable;
 pub(super) use portable::portable_font_family;
@@ -36,6 +40,7 @@ struct RegisteredFace {
     alias: String,
     face: fontdb::FaceInfo,
     outlines: OutlineInstances,
+    metrics: metrics::FaceMetrics,
     static_font: Option<CFRetained<CTFont>>,
 }
 
@@ -118,6 +123,7 @@ fn registered_face<'a>(
         alias,
         face: face.clone(),
         outlines: OutlineInstances::default(),
+        metrics: metrics::FaceMetrics::default(),
         static_font: None,
     });
     faces.last_mut()

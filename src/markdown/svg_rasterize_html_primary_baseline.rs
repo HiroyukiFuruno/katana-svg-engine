@@ -1,6 +1,6 @@
-use super::super::super::font::platform::{PlatformFontStrategy, font_platform};
+use super::super::super::font::platform::{BaselineMetrics, PlatformFontStrategy, font_platform};
 use super::{html_font_db_for_measured_text, matching_font_face};
-use std::{cell::RefCell, collections::HashMap};
+use std::{cell::RefCell, collections::HashMap, ops::ControlFlow};
 
 const MAX_PRIMARY_BASELINE_ENTRIES: usize = 256;
 
@@ -28,6 +28,22 @@ pub(super) fn primary_baseline(
     italic: bool,
     line_height: f32,
 ) -> Option<f32> {
+    let selection = font_platform().registered_baseline(family, size, line_height);
+    resolve_primary_baseline(family, size, weight, italic, line_height, selection)
+}
+
+fn resolve_primary_baseline(
+    family: &str,
+    size: f32,
+    weight: u16,
+    italic: bool,
+    line_height: f32,
+    selection: ControlFlow<Option<f32>>,
+) -> Option<f32> {
+    // 描画フレームをまたぐと同じ別名が違う書体を指すため、通常名のキャッシュには入れない。
+    if let ControlFlow::Break(value) = selection {
+        return value;
+    }
     let key = BaselineKey {
         family: family.to_string(),
         size: size.to_bits(),
@@ -83,14 +99,7 @@ fn measure_primary_baseline_for_face(
     line_height: f32,
 ) -> Option<f32> {
     let family = &database.face(primary)?.families.first()?.0;
-    database.with_face_data(primary, |data, index| {
-        let face = rustybuzz::ttf_parser::Face::parse(data, index).ok()?;
-        let scale = size / face.units_per_em() as f32;
-        let ascent = (face.ascender() as f32 * scale).round();
-        let descent = (-face.descender() as f32 * scale).round();
-        let ascent = font_platform().web_font_ascent(family, ascent, descent);
-        Some(ascent + ((line_height - ascent - descent) / 2.0).floor())
-    })?
+    Some(BaselineMetrics::read(database, primary)?.baseline(family, size, line_height))
 }
 
 #[cfg(test)]
