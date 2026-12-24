@@ -52,6 +52,16 @@ impl PlatformFontStrategy for NativeFonts {
     }
 
     #[cfg(target_os = "macos")]
+    fn registered_baseline(
+        &self,
+        family: &str,
+        size: f32,
+        height: f32,
+    ) -> ControlFlow<Option<f32>> {
+        crate::markdown::svg_rasterize::native_html_faces::baseline(family, size, height)
+    }
+
+    #[cfg(target_os = "macos")]
     fn web_font_ascent(&self, family: &str, ascent: f32, descent: f32) -> f32 {
         /* WHY: BlinkのmacOS互換メトリクス（crbug.com/445830）。 */
         if matches!(family, "Times" | "Helvetica" | "Courier") {

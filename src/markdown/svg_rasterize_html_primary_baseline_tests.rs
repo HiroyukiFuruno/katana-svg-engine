@@ -4,6 +4,10 @@ use super::{
 };
 use crate::markdown::svg_rasterize::font_file_fixture::{self, FONT_BYTES};
 
+#[cfg(target_os = "macos")]
+#[path = "svg_rasterize_html_registered_baseline_tests.rs"]
+mod registered;
+
 #[test]
 fn primary_baseline_cache_is_bounded_and_released() {
     clear_primary_baseline_cache();

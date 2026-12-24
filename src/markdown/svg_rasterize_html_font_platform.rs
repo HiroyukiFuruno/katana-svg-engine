@@ -4,6 +4,9 @@ use resvg::usvg::fontdb::{Database, FaceInfo, Family, ID};
 use resvg::usvg::fontdb::{Query, Style, Weight};
 use std::{collections::BTreeSet, ops::ControlFlow, path::PathBuf};
 
+#[path = "svg_rasterize_html_baseline_metrics.rs"]
+mod baseline;
+pub(in crate::markdown::svg_rasterize) use baseline::BaselineMetrics;
 #[path = "svg_rasterize_html_font_platform_fontconfig.rs"]
 mod fontconfig;
 #[cfg(target_os = "macos")]
@@ -118,6 +121,10 @@ pub(in crate::markdown::svg_rasterize) trait PlatformFontStrategy {
 
     fn web_font_ascent(&self, _: &str, ascent: f32, _: f32) -> f32 {
         ascent
+    }
+
+    fn registered_baseline(&self, _: &str, _: f32, _: f32) -> ControlFlow<Option<f32>> {
+        ControlFlow::Continue(())
     }
 
     fn face_override(
