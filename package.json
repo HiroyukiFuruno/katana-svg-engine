@@ -14,7 +14,7 @@
     "@swc/core": "1.16.32",
     "acorn": "8.19.2",
     "css-tree": "3.2.1",
-    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#6195a2b53aeb5727c5c5c5fcb5091a584e4ab071",
+    "katana-render-validation": "github:yukiyukiyukihiro/katana-render-validation#6195a2b53aeb5727c5c5c5fcb5091a584e4ab071",
     "magic-string": "1.5.3",
     "rollup": "^5.2.1",
     "source-map-js": "1.3.0",
